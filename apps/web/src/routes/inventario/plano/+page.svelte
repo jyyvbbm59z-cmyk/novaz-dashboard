@@ -210,9 +210,9 @@
 				</div>
 			{/if}
 			<section>
-				<p class="etiqueta mb-2">Zonas</p>
+				<p class="etiqueta mb-2">{plantas.length > 1 ? `Zonas · ${PLANTAS[planta] ?? `Planta ${planta}`}` : 'Zonas'}</p>
 				<ul class="tarjeta lista-filas">
-					{#each data.plano.zonas as z (z.id)}
+					{#each data.plano.zonas.filter((x) => x.planta === planta) as z (z.id)}
 						{@const nM = data.plano.muebles.filter((m) => m.zonaId === z.id).length}
 						{@const nA = activos.filter((a) => a.sitio.zonaId === z.id).length}
 						<li>

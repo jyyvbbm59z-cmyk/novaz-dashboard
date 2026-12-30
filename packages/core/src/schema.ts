@@ -794,9 +794,9 @@ export type Repostaje = typeof repostajes.$inferSelect;
 
 /** Lo que el bot creó en la app, para poder deshacerlo. */
 export interface HechoBot {
-	t: 'repostaje' | 'movimiento' | 'entrada' | 'pendiente' | 'tarea_local' | 'compra' | 'km' | 'gasto_personal' | 'mover_contenedor' | 'mover_articulo';
+	t: 'repostaje' | 'movimiento' | 'entrada' | 'pendiente' | 'tarea_local' | 'compra' | 'km' | 'gasto_personal' | 'mover_contenedor' | 'mover_articulo' | 'articulo' | 'stock' | 'faena';
 	id: number;
-	/** Al mover algo: dónde estaba (para deshacerlo). */
+	/** Al mover algo o sumar una compra: cómo estaba (para deshacerlo). */
 	antes?: Record<string, unknown>;
 }
 
@@ -810,6 +810,25 @@ export const botAcciones = sqliteTable('bot_acciones', {
 	orden: text('orden', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
 	hecho: text('hecho', { mode: 'json' }).$type<HechoBot[]>().notNull().default([]),
 	estado: text('estado', { enum: ESTADOS_BOT }).notNull().default('esperando'),
+	creado: creado()
+});
+
+/** Por qué se guarda un fallo de Jarvis: lo dice él (no sabe, se lía, frenado por inventar) o quien habla (no era eso, lo deshace). */
+export const MOTIVOS_FALLO = ['no_oido', 'liado', 'sin_dato', 'inventado', 'error', 'rechazado', 'deshecho', 'mal'] as const;
+export type MotivoFallo = (typeof MOTIVOS_FALLO)[number];
+
+/** Lo que Jarvis no entendió o hizo mal, para corregirlo en la siguiente versión. */
+export const jarvisFallos = sqliteTable('jarvis_fallos', {
+	id: id(),
+	usuarioId: integer('usuario_id').notNull().default(0),
+	motivo: text('motivo', { enum: MOTIVOS_FALLO }).notNull(),
+	dicho: text('dicho').notNull(),
+	respuesta: text('respuesta').notNull().default(''),
+	/** Qué herramientas usó, con qué datos y qué le devolvieron. */
+	pasos: text('pasos', { mode: 'json' }).$type<{ usa: string; con: string; sale: string }[]>().notNull().default([]),
+	/** Qué tendría que haber hecho. */
+	nota: text('nota'),
+	revisado: integer('revisado', { mode: 'boolean' }).notNull().default(false),
 	creado: creado()
 });
 

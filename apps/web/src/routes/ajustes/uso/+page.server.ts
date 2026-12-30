@@ -5,7 +5,7 @@ import { desc, gte } from 'drizzle-orm';
 /** Las páginas principales, para saber cuáles no se usan. */
 const RUTAS = [
 	'/', '/agenda', '/captura', '/flota', '/flota/[id]', '/restauraciones', '/restauraciones/[id]', '/contactos',
-	'/local', '/inventario', '/inventario/reserva', '/inventario/recuento', '/compras',
+	'/local', '/inventario', '/inventario/reserva', '/inventario/recuento', '/compras', '/compras/nueva',
 	'/contabilidad', '/contabilidad/tesoreria', '/contabilidad/movimientos', '/contabilidad/facturas', '/contabilidad/nuevo',
 	'/contabilidad/diario', '/contabilidad/mayor', '/contabilidad/resultados', '/contabilidad/balance', '/contabilidad/iva',
 	'/contabilidad/inmovilizado', '/contabilidad/cuentas', '/ajustes'

@@ -74,12 +74,12 @@
 		return acum;
 	});
 	// Al altillo se sube: el plano cambia de planta cuando la luz pisa la escalera
-	const subida = $derived.by(() => {
+	const pasoSubida = $derived.by(() => {
 		if (!planta) return 0;
 		const e = PLANO_LOCAL.escalera;
-		const i = ruta.findIndex((p) => p.x > e.x && p.x < e.x + e.ancho && p.y > e.y && p.y < e.y + e.alto * 0.6);
-		return i < 0 ? 0 : tramos[i] / (tramos[tramos.length - 1] || 1);
+		return Math.max(0, ruta.findIndex((p) => p.x > e.x && p.x < e.x + e.ancho && p.y > e.y && p.y < e.y + e.alto * 0.6));
 	});
+	const subida = $derived(tramos[pasoSubida] / (tramos[tramos.length - 1] || 1) || 0);
 	function puntoEn(p: number): Pt {
 		const total = tramos[tramos.length - 1] || 1;
 		const objetivo = p * total;
@@ -93,6 +93,9 @@
 	let fase = $state<Fase>('mirar');
 	let progreso = $state(0);
 	const plantaVista = $derived(planta && progreso >= subida ? planta : 0);
+	// En cada planta, solo su tramo del camino
+	const rutaVista = $derived(!planta || !pasoSubida ? ruta : plantaVista ? ruta.slice(pasoSubida) : ruta.slice(0, pasoSubida + 1));
+	const progresoVista = $derived(!planta || !subida ? progreso : plantaVista ? (progreso - subida) / (1 - subida || 1) : progreso / subida);
 	let cometa = $state<Pt | null>(null);
 	let camara = $state<Camara>(VISTA_PLANO);
 	const foco = new Spring(0.3, { stiffness: 0.07, damping: 0.3 });
@@ -245,8 +248,8 @@
 			{muebles}
 			planta={plantaVista}
 			{camara}
-			{ruta}
-			progresoRuta={progreso}
+			ruta={rutaVista}
+			progresoRuta={progresoVista}
 			{cometa}
 			ping={mueble && fase === 'llegada' ? mueble.id : null}
 			animando={fase === 'viaje'}

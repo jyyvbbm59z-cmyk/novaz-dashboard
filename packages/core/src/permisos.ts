@@ -18,6 +18,7 @@ export const normalizarPermisos = (xs: unknown): Permiso[] => (Array.isArray(xs)
 
 // Qué permiso hace falta para cada parte de la app (el primer prefijo que encaje)
 const RUTAS: [RegExp, Permiso][] = [
+	[/^\/jarvis\/fallos(\/|$)/, 'ajustes'],
 	[/^\/(contabilidad|facturas|gastos)(\/|$)/, 'dinero'],
 	[/^\/api\/(exportar|leer-ticket)(\/|$)/, 'dinero'],
 	[/^\/archivos\/(movimiento|ajuste)\//, 'dinero'],

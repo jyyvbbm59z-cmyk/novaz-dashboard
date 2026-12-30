@@ -216,7 +216,8 @@ export function elegirDinamometrica<A extends ConMedidas>(nm: number, articulos:
 
 /** «Llave de vaso 17» → vaso 17; «Llave fija de 19» → llave 19; «Allen de 6» → allen 6. null si no pide una medida. */
 export function medidaPedida(texto: string): { sistemas: SistemaMedida[]; v: number } | null {
-	const t = texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+	// WD-40, 10W40, DOT 4: números que no son medidas de llave
+	const t = texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\bwd\s*-?\s*40\b|\b\d{1,2}\s*w\s*-?\s*\d{2}\b|\bdot\s*-?\s*\d(?:[.,]\d)?\b/g, ' ');
 	const num = (re: RegExp) => {
 		const m = t.match(re);
 		const x = m?.slice(1).find(Boolean);

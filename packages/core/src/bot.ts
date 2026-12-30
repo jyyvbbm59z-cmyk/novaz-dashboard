@@ -1,6 +1,8 @@
 // Bot de Telegram en las dos direcciones: entender lo que escribes («Repostaje Ibiza 40 L 72 € 117.200 km») y
 // convertirlo en una acción de la app. La IA interpreta; si no está o falla, un intérprete por reglas cubre lo básico.
 
+import { fechaHablada } from './fechas';
+
 export interface VehiculoBot {
 	id: number;
 	alias: string;
@@ -17,11 +19,11 @@ export type Intencion =
 	| { tipo: 'gasto'; vehiculoId: number | null; importeCent: number; concepto: string; proveedor: string | null; categoria: string | null; local: boolean }
 	| { tipo: 'mantenimiento' | 'reparacion'; vehiculoId: number | null; titulo: string; km: number | null; revisiones: string[]; importeCent: number | null }
 	| { tipo: 'averia' | 'mejora'; vehiculoId: number | null; titulo: string; urgente: boolean }
-	| { tipo: 'tarea_local'; titulo: string; zona: string | null; reforma: boolean }
+	| { tipo: 'tarea_local'; titulo: string; zona: string | null; reforma: boolean; fechaLimite?: string | null }
 	| { tipo: 'compra'; items: string[]; vehiculoId: number | null }
 	| { tipo: 'consulta'; vehiculoId: number | null; tema: TemaConsulta; buscar?: string | null }
 	/** Cambiar algo de sitio en el taller: una caja, una mochila o una herramienta suelta («mueve la caja de aceites a la E3, balda 2»). */
-	| { tipo: 'mover'; que: string; destino: string }
+	| { tipo: 'mover'; que: string; destino: string; articuloId?: number }
 	| { tipo: 'ayuda' }
 	| { tipo: 'desconocido'; texto: string };
 
@@ -73,6 +75,8 @@ export function interpretarReglas(texto: string, vehiculos: VehiculoBot[]): Inte
 	if (AYUDA.test(t)) return { tipo: 'ayuda' };
 	const donde = t.match(/^(?:\/donde\b|¿?\s*d[oó]nde\s+(?:est[aá]n?|tengo|guardo|guard[eé]|dej[eé]|va|van|hay)(?=[\s?]|$))\s*(.*?)\??$/i);
 	if (donde) return { tipo: 'consulta', vehiculoId: null, tema: 'donde', buscar: donde[1].replace(/^(el|la|los|las|un|una|mi|mis)\s+/i, '').trim() || null };
+	const hay = t.match(/^¿?\s*(?:tenemos|tengo|(?:nos\s+|me\s+)?quedan?|hay)\s+(?:alg[uú]n(?:a|os|as)?\s+|m[aá]s\s+)?(?:(?:el|la|los|las|una?|de)\s+)?([^?]+?)\s*\?*$/i);
+	if (hay && (t.includes('?') || /^¿?\s*(tenemos|queda|nos)/i.test(t))) return { tipo: 'consulta', vehiculoId: null, tema: 'donde', buscar: hay[1].trim() };
 	// Datos técnicos: «¿qué aceite lleva la Bandit?», «¿a cuánto inflo las ruedas?», «par de apriete de…»
 	if (/^\/ficha\b/i.test(t) || /^¿?\s*(qu[eé]\s+(aceite|l[ií]quido|refrigerante|bater[ií]a|buj[ií]a|filtro|neum[aá]tico|presi[oó]n|bombilla|pastillas?)|a\s+cu[aá]nto\s+(inflo|hincho|van|aprieto)|cu[aá]nto\s+aceite|(el\s+)?par\s+de(\s+apriete)?|presi[oó]n\s+de)/i.test(t))
 		return { tipo: 'consulta', vehiculoId: veh, tema: 'ficha', buscar: resto(/^\/ficha\b/i) || t };
@@ -123,7 +127,7 @@ export function interpretarReglas(texto: string, vehiculos: VehiculoBot[]): Inte
 // «Mueve la caja de aceites a la E3, balda 2» · «He llevado la mochila al armario» · «Pon la dinamométrica en el carro C1, cajón 3»
 const MOVER = /^\/?(?:mueve|muevo|mover|he\s+movido|cambia|pasa|lleva|llevo|he\s+llevado|guarda|pon|he\s+puesto|deja|he\s+dejado)\s+(.+?)\s+(?:a|al|a\s+la|en|en\s+el|en\s+la|dentro\s+de)\s+(.+)$/i;
 /** El destino tiene que nombrar un mueble del plano (un código como E3 o «estantería», «armario»…): así no se confunde con «he puesto aceite al Ibiza». */
-const DESTINO_MUEBLE = /\b([a-z]{1,2}\d{1,2}|estanter[ií]a|armario|carro|cajonera|banco|panel|balda|caj[oó]n|cesta)\b/i;
+const DESTINO_MUEBLE = /\b([a-z]{1,2}\d{1,2}|estanter[ií]a|armario|carro|cajonera|banco|panel|balda|caj[oó]n|cesta|cubo|mesa|altillo|caja(?!\s+de\s+cambios))\b/i;
 
 // Frases habituales sin comando: «La Bandit tiene los espejos oxidados», «Comprar lija de 400», «Hay que pintar la pared»
 const ORDEN_AVERIA = /^(?:apunta(?:r|me)?|anota(?:r|me)?|nueva|hay\s+una|otra)?\s*(?:la\s+|una\s+)?aver[ií]a\s*(?:de(?:l|\s+la)?\s+)?[:,-]?\s*/i;
@@ -379,7 +383,7 @@ export function resumenIntencion(i: Intencion, vehiculos: VehiculoBot[], extra: 
 			lineas.push(cab(i.tipo === 'averia' ? '⚠️ Avería por reparar' : '✨ Mejora pendiente'), esc(i.titulo) + (i.urgente ? ' · <b>urgente</b>' : ''));
 			break;
 		case 'tarea_local':
-			lineas.push(`<b>🏠 Tarea del local${i.reforma ? ' (reforma)' : ''}</b>`, esc(i.titulo) + (i.zona ? ` · ${esc(i.zona)}` : ''));
+			lineas.push(`<b>🏠 Tarea del local${i.reforma ? ' (reforma)' : ''}</b>`, esc(i.titulo) + (i.zona ? ` · ${esc(i.zona)}` : ''), ...(i.fechaLimite ? [`Para el ${fechaHablada(i.fechaLimite)}`] : []));
 			break;
 		case 'compra':
 			lineas.push(cab('🛒 A la lista de la compra'), ...i.items.map((x) => `- ${esc(x)}`));

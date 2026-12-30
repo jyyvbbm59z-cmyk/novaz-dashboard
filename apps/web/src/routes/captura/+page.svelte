@@ -8,7 +8,7 @@
 	import Placa from '$comp/Placa.svelte';
 	import SubirArchivos from '$comp/SubirArchivos.svelte';
 	import { accion, enviar } from '$lib/enviar';
-	import { ArrowLeft, Check, CircleAlert, Fuel, Gauge, Boxes, ClipboardList, ListChecks, NotebookPen, ReceiptText, Warehouse } from '@lucide/svelte';
+	import { ArrowLeft, Check, CircleAlert, Fuel, Gauge, Boxes, ClipboardList, ListChecks, NotebookPen, ReceiptText, ShoppingCart, Warehouse } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 
 	let { data } = $props();
@@ -54,6 +54,13 @@
 
 <div class="mx-auto max-w-xl">
 	{#if !vehiculo}
+		{#if data.permisos.includes('inventario')}<a href="/compras/nueva" class="tarjeta mb-3 flex items-center gap-4 border-acento/50 p-4 transition hover:border-acento active:scale-[0.99]">
+			<span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-acento text-black"><ShoppingCart size={24} /></span>
+			<span class="flex-1">
+				<span class="block font-semibold">He comprado algo</span>
+				<span class="block text-xs text-texto-3">{dinero ? 'El gasto y su sitio en el taller, de una vez' : 'Al inventario, en su sitio'}</span>
+			</span>
+		</a>{/if}
 		{#if dinero}<a href="/contabilidad/nuevo" class="tarjeta mb-6 flex items-center gap-4 p-4 transition hover:border-acento/50 active:scale-[0.99]">
 			<span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-acento/15 text-acento"><ReceiptText size={24} /></span>
 			<span class="flex-1">
@@ -71,7 +78,7 @@
 		{#if data.permisos.includes('inventario')}
 			<div class="-mt-3 mb-6 grid grid-cols-2 gap-2.5">
 				<a href="/faenas?nueva" class="tarjeta flex items-center gap-3 p-4 text-sm font-semibold transition hover:border-acento/50 active:scale-[0.98]"><ClipboardList size={22} class="shrink-0 text-texto-2" /> Preparar una faena</a>
-				<a href="/inventario?nueva" class="tarjeta flex items-center gap-3 p-4 text-sm font-semibold transition hover:border-acento/50 active:scale-[0.98]"><Boxes size={22} class="shrink-0 text-texto-2" /> Algo al inventario</a>
+				<a href="/inventario?nueva" class="tarjeta flex items-center gap-3 p-4 text-sm font-semibold transition hover:border-acento/50 active:scale-[0.98]"><Boxes size={22} class="shrink-0 text-texto-2" /> Algo que ya tenía</a>
 			</div>
 		{/if}
 		<h2 class="mb-3 text-lg">{dinero || local ? 'O de un vehículo' : '¿De qué vehículo?'}</h2>

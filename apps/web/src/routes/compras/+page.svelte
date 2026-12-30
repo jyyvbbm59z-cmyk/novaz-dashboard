@@ -114,7 +114,9 @@
 
 <svelte:head><title>Lista de la compra · {data.ajustes.nombreTaller}</title></svelte:head>
 
-<Cabecera antetitulo="Taller" titulo="Lista de la compra" />
+<Cabecera antetitulo="Taller" titulo="Lista de la compra">
+	<a href="/compras/nueva" class="btn btn-acento"><Plus size={16} /> He comprado algo</a>
+</Cabecera>
 
 <form method="POST" action="?/anadir" use:enhance={enviar()} class="mb-5 flex gap-2">
 	<input name="texto" class="input flex-1" placeholder={data.verDinero ? "Añadir: lija de 400 · 6 €" : "Añadir: lija de 400"} required />
@@ -151,7 +153,12 @@
 			{/if}
 			{#if f.precio}<span class="cifra shrink-0 text-sm text-texto-2">≈ {euros(f.precio, { redondo: true })}</span>{/if}
 			{#if f.borrable}<button class="btn btn-fantasma btn-icono h-9 w-9" onclick={() => accion('?/borrar', { id: f.borrable! })} aria-label="Quitar"><Trash2 size={15} /></button>{/if}
-			<button class="btn h-9 px-3 text-xs" onclick={() => abrir(f.compra)} aria-label="Comprado: {f.texto}"><Check size={15} /> <span class="hidden sm:inline">Comprado</span></button>
+			<!-- Lo suelto va a la pantalla de compra (con su sitio); lo que repone algo o es para una avería ya sabe a dónde va -->
+			{#if f.compra.itemId && !f.compra.articuloId && !f.compra.vehiculoId && !f.compra.destino}
+				<a class="btn h-9 px-3 text-xs" href="/compras/nueva?item={f.compra.itemId}" aria-label="Comprado: {f.texto}"><Check size={15} /> <span class="hidden sm:inline">Comprado</span></a>
+			{:else}
+				<button class="btn h-9 px-3 text-xs" onclick={() => abrir(f.compra)} aria-label="Comprado: {f.texto}"><Check size={15} /> <span class="hidden sm:inline">Comprado</span></button>
+			{/if}
 		</li>
 	{/snippet}
 	{#snippet cabecera(titulo: string, items: { precio: number | null }[], href?: string, detalle?: string, presupuesto?: number | null)}
@@ -231,7 +238,7 @@
 					<span>Añadir al inventario<span class="block text-xs text-texto-3">Solo para herramientas o consumibles que gastas a menudo.</span></span>
 				</label>
 				{#if alInventario}
-					<select name="tipoArticulo" class="input"><option value="recambio">Es un recambio</option><option value="consumible">Es un consumible</option></select>
+					<select name="tipoArticulo" class="input"><option value="recambio">Es un recambio</option><option value="herramienta">Es una herramienta</option><option value="consumible">Es un consumible</option></select>
 				{:else if compra.destino && data.verDinero}
 					<p class="text-xs text-texto-2">El gasto se apunta a {compra.destino}.</p>
 				{/if}

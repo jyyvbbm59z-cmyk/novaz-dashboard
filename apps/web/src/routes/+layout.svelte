@@ -7,8 +7,9 @@
 	import Avisos from '$comp/Avisos.svelte';
 	import Buscador from '$comp/Buscador.svelte';
 	import Logo from '$comp/Logo.svelte';
+	import { jarvis } from '$lib/jarvis.svelte';
 	import { configurarMomentos } from '$lib/momentos';
-	import { Boxes, BookOpenText, ClipboardList, CalendarDays, CarFront, House, Map as MapIcon, Plus, Ruler, Search, Settings, ShieldCheck, ShoppingCart, Users, Warehouse, Wrench } from '@lucide/svelte';
+	import { Boxes, BookOpenText, ClipboardList, CalendarDays, CarFront, House, Map as MapIcon, Mic, Plus, Ruler, Search, Settings, ShieldCheck, ShoppingCart, Users, Warehouse, Wrench } from '@lucide/svelte';
 
 	let { data, children } = $props();
 	let buscando = $state(false);
@@ -89,6 +90,7 @@
 	// Sitios a los que se va directo desde el buscador (Ctrl K) aunque no tengan entrada propia en el menú
 	const ATAJOS: Pagina[] = [
 		{ permiso: 'vehiculos', href: '/agenda', texto: 'Agenda', icono: CalendarDays },
+		{ permiso: 'inventario', href: '/compras/nueva', texto: 'He comprado algo', icono: ShoppingCart },
 		{ permiso: 'inventario', href: '/faenas?nueva', texto: 'Preparar una faena', icono: ClipboardList },
 		{ permiso: 'inventario', href: '/inventario/medidas', texto: 'Medidas y pares de apriete', icono: Ruler },
 		{ permiso: 'inventario', href: '/inventario/plano', texto: 'Plano del local', icono: MapIcon },
@@ -142,6 +144,7 @@
 	<aside class="sticky top-0 hidden h-dvh flex-col border-r border-borde bg-superficie/50 px-3 py-5 backdrop-blur-xl lg:flex" style="view-transition-name: lateral">
 		<a href="/" class="mb-6 px-2.5"><Logo nombre={data.ajustes.nombreTaller} lema={data.ajustes.lema} marca={data.ajustes.logoApp} /></a>
 
+		<a href="/jarvis" aria-current={ruta === '/jarvis' ? 'page' : undefined} class="btn mb-2 justify-start bg-superficie-2/60 aria-[current=page]:border-acento/60"><Mic size={16} class="text-acento" /> Jarvis</a>
 		<button class="btn mb-5 justify-start bg-superficie-2/60 text-texto-3" onclick={() => (buscando = true)}>
 			<Search size={16} /> Buscar <kbd class="ml-auto rounded border border-borde px-1.5 font-mono text-[0.62rem]">Ctrl K</kbd>
 		</button>
@@ -174,7 +177,7 @@
 		</nav>
 
 		<div class="mt-auto flex gap-2">
-			<a href={puede('vehiculos') ? '/captura' : '/inventario/plano'} class="btn btn-acento h-11 flex-1 shadow-[0_8px_24px_-10px_var(--acento)]"><Plus size={18} strokeWidth={2.4} /> Registrar</a>
+			<a href={puede('vehiculos') ? '/captura' : puede('inventario') ? '/compras/nueva' : '/inventario/plano'} class="btn btn-acento h-11 flex-1 shadow-[0_8px_24px_-10px_var(--acento)]"><Plus size={18} strokeWidth={2.4} /> Registrar</a>
 			<a href={ajustesHref} class="btn btn-icono h-11 w-11 {dentro(ajustesHref) ? 'border-acento/60 text-acento' : 'text-texto-3'}" aria-label="Ajustes" title={data.yo ? `Ajustes · ${data.yo.nombre}` : 'Ajustes'}><Settings size={18} /></a>
 		</div>
 	</aside>
@@ -187,6 +190,7 @@
 	>
 		<a href="/" class="py-2.5"><Logo nombre={data.ajustes.nombreTaller} compacto marca={data.ajustes.logoApp} /></a>
 		<div class="-mr-2 flex items-center">
+			{#if ruta !== '/jarvis'}<button class="btn btn-fantasma btn-icono text-acento" onclick={() => jarvis.abrir()} aria-label="Hablar con Jarvis"><Mic size={21} /></button>{/if}
 			<button class="btn btn-fantasma btn-icono" onclick={() => (buscando = true)} aria-label="Buscar"><Search size={20} /></button>
 			<a href={ajustesHref} class="btn btn-fantasma btn-icono {dentro(ajustesHref) ? 'text-acento' : ''}" aria-label="Ajustes"><Settings size={20} /></a>
 		</div>
@@ -224,7 +228,7 @@
 			{:else}
 				<div class="flex items-center justify-center">
 					<a
-						href={puede('vehiculos') ? '/captura' : '/inventario/plano'}
+						href={puede('vehiculos') ? '/captura' : puede('inventario') ? '/compras/nueva' : '/inventario/plano'}
 						aria-label="Registrar"
 						class="-mt-7 flex h-[3.6rem] w-[3.6rem] items-center justify-center rounded-2xl text-[#111] shadow-[0_10px_28px_-8px_var(--acento)] ring-4 ring-fondo transition active:scale-90"
 						style="background: var(--acento)"

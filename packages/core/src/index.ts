@@ -30,3 +30,7 @@ export * from './ficha';
 export * from './medidas';
 export * from './faenas';
 export * from './control';
+export * from './compra';
+export * from './jarvis';
+export * from './buscar';
+export * from './sencillo';

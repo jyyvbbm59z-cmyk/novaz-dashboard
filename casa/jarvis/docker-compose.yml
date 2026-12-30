@@ -1,0 +1,56 @@
+# Jarvis en casa: pensar (con el modelo del becario), oír (Whisper) y hablar (Piper). Usa la imagen de Open WebUI que
+# ya está en el servidor, que trae faster-whisper. La voz y el oído se bajan una vez con descargar.sh.
+name: jarvis
+
+services:
+  jarvis:
+    image: ghcr.io/open-webui/open-webui:cuda
+    pull_policy: never
+    restart: ${REINICIO:-no}
+    entrypoint: ["python", "-I", "/app/servicio.py"]
+    working_dir: /tmp
+    environment:
+      MODELO_URL: ${MODELO_URL:-http://modelo:8080}
+      # Sin clave solo contesta a quien llame desde el propio servidor. Para abrirlo por el túnel: ponerla en .env
+      JARVIS_CLAVE: ${JARVIS_CLAVE:-}
+      # /oido: el bueno. «base»: el pequeño que trae Open WebUI
+      VOZ_MODELO: ${VOZ_MODELO:-/oido}
+      VOZ_DIR: /voz
+      VOZ_EN: ${VOZ_EN:-cpu}
+      HF_HUB_OFFLINE: "1"
+      HOME: /tmp
+    volumes:
+      - ./servicio.py:/app/servicio.py:ro
+      - ./oido:/oido:ro
+      - ./voz:/voces:ro
+      - ./piper/lib:/piper:ro
+      # Solo la carpeta del modelo de voz: los chats de Open WebUI no se ven desde aquí
+      - type: volume
+        source: webui
+        target: /voz
+        read_only: true
+        volume:
+          subpath: cache/whisper/models
+    ports:
+      - "127.0.0.1:8092:8092"
+    networks: [becario]
+    # La imagen trae la comprobación de Open WebUI, que aquí no corre
+    healthcheck:
+      test: ["CMD", "python", "-I", "-c", "import socket; socket.create_connection(('127.0.0.1', 8092), 3)"]
+      interval: 60s
+      timeout: 5s
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 4g
+
+volumes:
+  webui:
+    external: true
+    name: webui_open-webui-data
+
+networks:
+  becario:
+    external: true
+    name: becario_default

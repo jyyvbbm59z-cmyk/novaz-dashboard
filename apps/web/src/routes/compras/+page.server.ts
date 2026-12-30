@@ -73,7 +73,7 @@ async function comprar(locals: App.Locals, fd: FormData): Promise<number | null>
 		const vehiculoId = f.idOpcional('vehiculoId');
 		const [a] = await locals.db
 			.insert(s.articulos)
-			.values({ tipo: f.texto('tipoArticulo') === 'consumible' ? 'consumible' : 'recambio', nombre: f.obligatorio('texto', 'qué'), unidad: f.texto('unidad') ?? 'ud', vehiculoIds: vehiculoId ? [vehiculoId] : [] })
+			.values({ tipo: (['consumible', 'herramienta'] as const).find((t) => t === f.texto('tipoArticulo')) ?? 'recambio', nombre: f.obligatorio('texto', 'qué'), unidad: f.texto('unidad') ?? 'ud', vehiculoIds: vehiculoId ? [vehiculoId] : [] })
 			.returning({ id: s.articulos.id });
 		articuloId = a.id;
 	}

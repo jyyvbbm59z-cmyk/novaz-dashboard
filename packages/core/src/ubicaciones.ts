@@ -62,10 +62,16 @@ export const PLANTAS = ['Planta baja', 'Altillo'] as const;
 /** Lo que se ve del plano entero (con margen para cotas y la entrada). */
 export const VISTA_PLANO = { x: -0.45, y: -0.75, w: PLANO_LOCAL.ancho + 0.9, h: PLANO_LOCAL.cuarto.y + PLANO_LOCAL.cuarto.alto + 1.0 };
 export type Camara = typeof VISTA_PLANO;
+/** Lo que se ve del altillo: solo la plataforma y su escalera. */
+export const VISTA_ALTILLO: Camara = {
+	x: PLANO_LOCAL.altillo.x - 0.55,
+	y: -0.35,
+	w: PLANO_LOCAL.ancho - PLANO_LOCAL.altillo.x + 0.9,
+	h: PLANO_LOCAL.escalera.y + PLANO_LOCAL.escalera.alto + 0.35 + 0.9
+};
 
 /** Cámara que encuadra algo del plano con la misma proporción que el plano entero (el dibujo no cambia de tamaño). */
-export function cajaCamara(r: Rect | null, cerca = 1): Camara {
-	const VB = VISTA_PLANO;
+export function cajaCamara(r: Rect | null, cerca = 1, VB: Camara = VISTA_PLANO): Camara {
 	if (!r) return VB;
 	const margen = (Math.max(r.ancho, r.alto) * 0.6 + 0.6) / cerca;
 	let w = r.ancho + margen * 2;

@@ -42,6 +42,7 @@ Diseño: [`docs/specs/`](docs/specs/).
 ```
 apps/web          SvelteKit (interfaz + servidor) → Worker "novaz-dashboard"
 workers/avisos    Cron diario: avisos Telegram · cron semanal: copia de seguridad en R2
+casa/jarvis       Jarvis en el servidor de casa: pensar y oír (ver su README)
 packages/core     Esquema de la BD (Drizzle), migraciones SQL y lógica de dominio con tests
 ```
 

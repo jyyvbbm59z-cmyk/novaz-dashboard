@@ -1,10 +1,12 @@
 // Bot de Telegram en las dos direcciones: lo que entiende se confirma con un botón, se apunta en la app y se puede deshacer.
 import {
-	buscarInventario,
+	buscarPedido,
+	cualEs,
 	buscarEnFicha,
 	CONTENEDORES,
 	leerDestino,
 	leerQueMover,
+	leerSitioDicho,
 	nivelesMueble,
 	nombreDeNivel,
 	cargarAlertas,
@@ -53,7 +55,7 @@ export interface Orden {
 	categoria?: { id: number; nombre: string } | null;
 	planes?: { id: number; nombre: string }[];
 	/** Mover algo de sitio: qué es, adónde va y cómo se dice (o por qué no se puede). */
-	mover?: { contenedorId?: number; articuloId?: number; destino?: { muebleId: number; nivel: number | null; columna: number | null }; texto: string; error?: string };
+	mover?: { contenedorId?: number; articuloId?: number; destino?: { muebleId: number; nivel: number | null; columna: number | null; contenedorId?: number | null }; texto: string; error?: string };
 }
 
 const VACIAS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'y', 'con', 'cambio', 'cambiar', 'cambiado', 'nuevo', 'nueva']);
@@ -71,7 +73,7 @@ export async function vehiculosBot(locals: Locals): Promise<VehiculoBot[]> {
 const PISTAS: [RegExp, RegExp][] = [
 	[/combust|gasolin|gasoil|diesel|repost/, /combust/],
 	[/reforma|obra/, /reforma/],
-	[/local|taller|nave/, /mantenimiento del local|local/],
+	[/local|taller|nave/, /mantenimiento del local|\blocal\b/],
 	[/herramient/, /herramient/],
 	[/recambio|repuesto|pieza|aceite|filtro|neumatic|pastilla/, /recambio|repuesto|material/],
 	[/consumible|lija|pintura|trapo|guante|limpi/, /consumible|material/],
@@ -83,10 +85,12 @@ const PISTAS: [RegExp, RegExp][] = [
 
 async function categoriaGasto(db: Locals['db'], pista: string, local: boolean, reforma: boolean) {
 	const cats = await db.select({ id: s.categorias.id, nombre: s.categorias.nombre }).from(s.categorias).where(eq(s.categorias.tipo, 'gasto'));
-	const p = norm(`${reforma ? 'reforma ' : ''}${pista}${local ? ' local' : ''}`);
-	const directa = cats.find((c) => p.includes(norm(c.nombre)) || (pista && norm(c.nombre).includes(norm(pista))));
+	const dicho = norm(pista).trim();
+	const p = `${reforma ? 'reforma ' : ''}${dicho}`;
+	const directa = cats.find((c) => p.includes(norm(c.nombre)) || (dicho && norm(c.nombre).includes(dicho)));
 	if (directa) return directa;
-	for (const [re, cat] of PISTAS) if (re.test(p)) {
+	// Que sea del local solo decide si lo que dice no aclara nada: la luz del local es luz
+	for (const x of local ? [p, `${p} local`] : [p]) for (const [re, cat] of PISTAS) if (re.test(x)) {
 		const c = cats.find((x) => cat.test(norm(x.nombre)));
 		if (c) return c;
 	}
@@ -122,11 +126,19 @@ async function prepararMover(locals: Locals, i: Extract<Intencion, { tipo: 'move
 	const { db } = locals;
 	const plano = await cargarPlano(db);
 	const articulos = await db.select().from(s.articulos).where(ne(s.articulos.estado, 'baja'));
-	const que = leerQueMover(i.que, plano.contenedores, articulos);
-	const destino = leerDestino(i.destino, plano.muebles);
+	const elegido = i.articuloId ? articulos.find((a) => a.id === i.articuloId) : undefined;
+	// Una caja por su nombre o su letra; una cosa, solo si es esa: mover lo que «se parece» descoloca lo que estaba bien
+	const candidatas = elegido ? [elegido] : cualEs(i.que, articulos.map((a) => ({ ...a, medidas: a.medidas ?? [] })));
+	const caja = elegido || (candidatas.length === 1 && !/\b(?:cajas?|cubos?|malet[ií]n|mochila|bolsa)\b/i.test(i.que)) ? null : leerQueMover(i.que, plano.contenedores, []);
+	const que = caja ?? (candidatas.length === 1 ? { articulo: candidatas[0] } : null);
+	const dicho = leerSitioDicho(i.destino, plano);
+	const destino = dicho && !('varios' in dicho) ? { ...dicho, columna: leerDestino(i.destino, plano.muebles)?.columna ?? null } : null;
 	const cab = '<b>📦 Cambiar de sitio</b>';
+	if (!que && candidatas.length > 1) return { texto: `${cab}\nHay varias: ${esc(candidatas.slice(0, 6).map((a) => a.nombre).join('; '))}. Dime cuál.`, error: 'varias cosas' };
 	if (!que) return { texto: `${cab}
 No encuentro «${esc(i.que)}» en el inventario ni entre las cajas.`, error: 'no encontrado' };
+	if (dicho && 'varios' in dicho) return { texto: `${cab}
+¿A cuál? ${esc(dicho.varios.join('; '))}.`, error: 'varios sitios' };
 	if (!destino) return { texto: `${cab}
 No sé qué mueble es «${esc(i.destino)}». Dímelo con su código (E3, A1, C2…).`, error: 'sin destino' };
 	const mueble = plano.muebles.find((m) => m.id === destino.muebleId)!;
@@ -143,7 +155,7 @@ No sé qué mueble es «${esc(i.destino)}». Dímelo con su código (E3, A1, C2�
 	}
 	const a = que.articulo;
 	const antes = describirUbicacion(a, plano.zonas, plano.muebles, plano.contenedores);
-	const despues = describirUbicacion({ zonaId: mueble.zonaId, muebleId: mueble.id, nivel: destino.nivel }, plano.zonas, plano.muebles, plano.contenedores);
+	const despues = describirUbicacion({ zonaId: mueble.zonaId, muebleId: mueble.id, nivel: destino.nivel, contenedorId: destino.contenedorId }, plano.zonas, plano.muebles, plano.contenedores);
 	return { articuloId: a.id, destino, texto: [cab, esc(a.nombre), `${antes.codigo ?? 'sin sitio'} → <b>${despues.codigo}</b>`, `<i>${esc(despues.texto ?? '')}</i>`].join('\n') };
 }
 
@@ -261,7 +273,7 @@ export async function ejecutarOrden(locals: Locals, env: EnvBot, o: Orden): Prom
 		case 'tarea_local': {
 			const [t] = await db
 				.insert(s.tareasLocal)
-				.values({ titulo: i.titulo, zona: i.zona, tipo: i.reforma ? 'reforma' : 'mantenimiento' })
+				.values({ titulo: i.titulo, zona: i.zona, fechaLimite: i.fechaLimite ?? null, tipo: i.reforma ? 'reforma' : 'mantenimiento' })
 				.returning({ id: s.tareasLocal.id });
 			return { hecho: [{ t: 'tarea_local', id: t.id }], href: '/local' };
 		}
@@ -282,7 +294,7 @@ export async function ejecutarOrden(locals: Locals, env: EnvBot, o: Orden): Prom
 				const r = await moverContenedor(locals, mv.contenedorId, mv.destino);
 				return { hecho: [{ t: 'mover_contenedor', id: mv.contenedorId, antes: r.antes }], href: `/inventario/mueble/${r.muebleId}?cont=${mv.contenedorId}` };
 			}
-			const antes = await moverArticulo(locals, mv.articuloId!, { muebleId: mv.destino.muebleId, nivel: mv.destino.nivel, contenedorId: null });
+			const antes = await moverArticulo(locals, mv.articuloId!, { muebleId: mv.destino.muebleId, nivel: mv.destino.nivel, contenedorId: mv.destino.contenedorId ?? null });
 			return { hecho: [{ t: 'mover_articulo', id: mv.articuloId!, antes }], href: `/inventario/mueble/${mv.destino.muebleId}?articulo=${mv.articuloId}` };
 		}
 		default:
@@ -304,7 +316,13 @@ export async function deshacer(locals: Locals, env: EnvBot, hecho: s.HechoBot[])
 		else if (h.t === 'compra') await db.delete(s.listaCompra).where(eq(s.listaCompra.id, h.id));
 		else if (h.t === 'km') await db.delete(s.lecturasKm).where(eq(s.lecturasKm.id, h.id));
 		else if (h.t === 'gasto_personal') await db.delete(s.gastosPersonales).where(eq(s.gastosPersonales.id, h.id));
-		else if (h.t === 'mover_contenedor' && h.antes) await aplicarSitioContenedor(db, h.id, h.antes as Parameters<typeof aplicarSitioContenedor>[2]);
+		else if (h.t === 'faena') await db.delete(s.faenas).where(eq(s.faenas.id, h.id));
+		else if (h.t === 'articulo') await db.delete(s.articulos).where(eq(s.articulos.id, h.id));
+		else if (h.t === 'stock') {
+			await db.delete(s.stock).where(eq(s.stock.id, h.id));
+			const { articuloId, ...antes } = h.antes as Partial<s.Articulo> & { articuloId: number };
+			await db.update(s.articulos).set(antes).where(eq(s.articulos.id, articuloId));
+		} else if (h.t === 'mover_contenedor' && h.antes) await aplicarSitioContenedor(db, h.id, h.antes as Parameters<typeof aplicarSitioContenedor>[2]);
 		else if (h.t === 'mover_articulo' && h.antes) await db.update(s.articulos).set(h.antes as { muebleId: number | null; nivel: number | null; zonaId: number | null; contenedorId: number | null }).where(eq(s.articulos.id, h.id));
 	}
 }
@@ -354,9 +372,10 @@ export async function responderConsulta(locals: Locals, i: Extract<Intencion, { 
 	if (i.tema === 'donde') {
 		if (!i.buscar) return '¿Qué buscas? Por ejemplo: <i>¿Dónde está la dinamométrica?</i>';
 		const [articulos, plano] = await Promise.all([db.select().from(s.articulos).where(ne(s.articulos.estado, 'baja')), cargarPlano(db)]);
-		const hallados = buscarInventario(i.buscar, articulos, 5);
-		if (!hallados.length) return `No tengo nada parecido a «${esc(i.buscar)}» en el inventario.`;
-		return hallados
+		const b = buscarPedido(i.buscar, articulos.map((a) => ({ ...a, medidas: a.medidas ?? [] })), 5);
+		const casi = [...b.relacionado, ...b.falta, ...b.quiza, ...b.otraMedida, ...b.parecido].slice(0, 3);
+		if (!b.hay.length && !casi.length) return `No tengo «${esc(i.buscar)}» en el inventario.`;
+		return (b.hay.length ? '' : `«${esc(i.buscar)}», justo eso, no lo tengo apuntado. Lo más parecido:\n\n`) + (b.hay.length ? b.hay : casi).map((x) => x.articulo)
 			.map((a) => {
 				const d = describirUbicacion(a, plano.zonas, plano.muebles, plano.contenedores);
 				const estado = a.estado === 'prestada' ? ` · <b>prestada${a.prestadaA ? ` a ${esc(a.prestadaA)}` : ''}</b>` : a.estado === 'perdida' ? ' · <b>no la encuentras</b>' : '';

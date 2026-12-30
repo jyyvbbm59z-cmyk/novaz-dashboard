@@ -117,7 +117,7 @@ export async function guardarZona(locals: Locals, fd: FormData) {
 type Sitio = { muebleId: number | null; nivel: number | null; zonaId?: number | null; contenedorId?: number | null };
 
 /** Completa un sitio: el contenedor manda (su mueble y su balda), el mueble da la zona. */
-async function resolverSitio(db: Locals['db'], sitio: Sitio) {
+export async function resolverSitio(db: Locals['db'], sitio: Sitio) {
 	let { muebleId, nivel } = sitio;
 	let contenedorId = sitio.contenedorId ?? null;
 	if (contenedorId) {

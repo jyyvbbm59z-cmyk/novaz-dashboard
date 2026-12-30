@@ -1,0 +1,36 @@
+# Jarvis con su propio modelo (Qwen4 35B sin censura, 2 bits) y el oído también en la gráfica.
+# No cabe a la vez que el modelo del becario: se cambia de uno a otro con ./modelo.sh
+services:
+  cabeza:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
+    pull_policy: never
+    restart: unless-stopped
+    user: "1000:1000"
+    command: >-
+      -m /modelos/models--davidondrej--Qwen4-35B-A3B-Cloudroom-GGUF/snapshots/ba448e06faf270681ed5a08e27c64b6c002b9543/Qwen4-35B-A3B-Cloudroom-2bit.gguf
+      -c 32768 -np 1 --jinja --alias jarvis --load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU
+      -ngl 999 -fa on -ctk q8_0 -ctv q8_0
+    environment:
+      HOME: /tmp
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - ${MODELOS:-../becario/modelos}/davidondrej_Qwen4-35B-A3B-Cloudroom-GGUF:/modelos:ro
+    networks: [becario]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 24g
+    deploy: &grafica
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  jarvis:
+    restart: unless-stopped
+    environment:
+      MODELO_URL: http://cabeza:8080
+      VOZ_EN: cuda
+      LD_LIBRARY_PATH: /usr/local/lib/python3.11/site-packages/torch/lib:/usr/local/lib/python3.11/site-packages/nvidia/cudnn/lib
+    deploy: *grafica

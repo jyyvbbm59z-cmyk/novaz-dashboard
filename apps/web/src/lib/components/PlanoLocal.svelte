@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Plano del local a escala (metros): muros, pilares, entradas, zonas y muebles.
 	// En modo edición los muebles se arrastran y tocar un hueco propone un mueble nuevo ahí.
-	import { cajaCamara, huella, plantaDe, PLANO_LOCAL as P, VISTA_PLANO, type Rect } from '@novaz/core';
+	import { cajaCamara, huella, plantaDe, PLANO_LOCAL as P, VISTA_ALTILLO, VISTA_PLANO, type Rect } from '@novaz/core';
 	import { prefersReducedMotion, Tween } from 'svelte/motion';
 	import { cubicInOut } from 'svelte/easing';
 	import type { Mueble, Zona } from '@novaz/core/schema';
@@ -72,6 +72,8 @@
 	const hayAltillo = $derived(todasZonas.some((z) => z.planta > 0));
 	const AL = P.altillo;
 	const ES = P.escalera;
+	// El rótulo de la escalera, justo detrás de ella (en horizontal ocupa más a lo largo)
+	const yEscalera = $derived(ES.y + ES.alto + (horizontal ? 0.5 : 0.25));
 	const peldanos = Array.from({ length: 5 }, (_, i) => ES.y + (ES.alto * (i + 1)) / 6);
 
 	const yF = (x: number) => P.fachada.izq.y + ((P.fachada.der.y - P.fachada.izq.y) * x) / P.ancho;
@@ -87,9 +89,15 @@
 		`M${P.entrada.hasta} ${yF(P.entrada.hasta)} L${P.ancho} ${yF(P.ancho)} L${P.ancho} ${C.y + C.alto} L${C.x} ${C.y + C.alto} L${C.x} ${P.fondo}`,
 		`M${P.puertaFondo.hasta} ${P.fondo} L${P.ancho} ${P.fondo}`
 	];
-	const VB = VISTA_PLANO;
-	const cajaDe = (r: Rect | null) => cajaCamara(r);
-	const vista = new Tween(VB, { easing: cubicInOut });
+	// Cada planta tiene su dibujo y su encuadre: el altillo no se pinta encima de la planta baja
+	const VB = $derived(planta ? VISTA_ALTILLO : VISTA_PLANO);
+	const cajaDe = (r: Rect | null) => cajaCamara(r, 1, VB);
+	const vista = new Tween((() => VB)(), { easing: cubicInOut });
+	const plataforma = `M${AL.x} ${yF(AL.x)} L${P.ancho} ${yF(P.ancho)} L${P.ancho} ${AL.y + AL.alto} L${AL.x} ${AL.y + AL.alto} Z`;
+	const finAltillo = AL.y + AL.alto;
+	const muroAltillo = `M${AL.x} ${yF(AL.x)} L${P.ancho} ${yF(P.ancho)} L${P.ancho} ${finAltillo}`;
+	const barandilla = `M${AL.x} ${yF(AL.x) + P.muro / 2} L${AL.x} ${finAltillo} L${ES.x} ${finAltillo} M${ES.x + ES.ancho} ${finAltillo} L${P.ancho - P.muro / 2} ${finAltillo}`;
+	const pilaresAltillo = [...P.pilares, ...P.pilastras].filter((p) => p.x + p.ancho > AL.x && p.y + p.alto < finAltillo);
 	$effect(() => {
 		// Acercarse es animado; volver al plano entero es instantáneo
 		vista.set(cajaDe(enfoque), { duration: prefersReducedMotion.current || !enfoque ? 0 : 900 });
@@ -148,15 +156,16 @@
 		const a = horizontal ? 90 : enVertical;
 		return a ? `rotate(${a} ${x} ${y})` : undefined;
 	};
-	/** El código de un mueble estrecho (un panel) va a lo largo; el resto, derecho. */
-	function codigoGirado(h: Rect) {
+	/** El código de un mueble, siempre dentro de él: derecho si cabe; si es estrecho, a lo largo; y con la letra que quepa. */
+	function rotulo(h: Rect, codigo: string) {
 		const cx = h.x + h.ancho / 2;
 		const cy = h.y + h.alto / 2;
-		const estrecho = Math.min(h.ancho, h.alto) < 0.5 && Math.max(h.ancho, h.alto) > 1;
-		if (!estrecho) return recto(cx, cy);
-		const largoEnY = h.alto > h.ancho;
-		const a = horizontal ? (largoEnY ? 90 : 0) : largoEnY ? -90 : 0;
-		return a ? `rotate(${a} ${cx} ${cy})` : undefined;
+		const [w, alto] = horizontal ? [h.alto, h.ancho] : [h.ancho, h.alto];
+		const letra = Math.min(0.3, Math.max(0.16, Math.min(w, alto) * 0.9));
+		const largo = codigo.length * 0.62;
+		const aLoLargo = largo * letra > w && alto > w * 1.3;
+		const a = (horizontal ? 90 : 0) - (aLoLargo ? 90 : 0);
+		return { letra: Math.min(letra, ((aLoLargo ? alto : w) - 0.04) / largo), giro: a ? `rotate(${a} ${cx} ${cy})` : undefined };
 	}
 	const pos = (m: Mueble) => (arrastre?.id === m.id ? { ...m, x: arrastre.x, y: arrastre.y } : m);
 	const m2 = (x: number) => x.toLocaleString('es-ES', { minimumFractionDigits: 2 });
@@ -174,6 +183,7 @@
 >
 	<defs>
 		<clipPath id="clip-local"><path d={interior} /></clipPath>
+		<clipPath id="clip-altillo"><path d={plataforma} /></clipPath>
 		<radialGradient id="luz">
 			<stop offset="0" stop-color="var(--acento)" stop-opacity="0.95" />
 			<stop offset="0.35" stop-color="var(--acento)" stop-opacity="0.35" />
@@ -188,15 +198,12 @@
 	</defs>
 
 	<g bind:this={dibujo} transform={giro}>
-	<!-- Suelo con rejilla de 1 m -->
-	<path d={interior} fill="var(--superficie-2)" opacity={planta ? 0.45 : 1} />
-	{#if planta}
-		<!-- El altillo: la plataforma, sobre la planta baja apagada -->
-		<g clip-path="url(#clip-local)"><rect x={AL.x} y={AL.y} width={AL.ancho} height={AL.alto} fill="var(--superficie-3)" /></g>
-	{:else if !animando}<path d={interior} fill="url(#rejilla)" />{/if}
+	<!-- Suelo con rejilla de 1 m: el de esta planta y nada más -->
+	<path d={planta ? plataforma : interior} fill="var(--superficie-2)" />
+	{#if !animando}<path d={planta ? plataforma : interior} fill="url(#rejilla)" />{/if}
 
 	<!-- Zonas -->
-	<g clip-path="url(#clip-local)">
+	<g clip-path="url(#{planta ? 'clip-altillo' : 'clip-local'})">
 		{#each zonas as z (z.id)}
 			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 			<rect
@@ -221,11 +228,23 @@
 		<g class="pointer-events-none" transform={recto(cx, cy)}>
 			<circle cx={cx} cy={cc} r="0.26" fill={z.color} />
 			<text x={cx} y={cc + (z.codigo.length > 1 ? 0.08 : 0.11)} text-anchor="middle" class="letra-zona" font-size={z.codigo.length > 1 ? 0.22 : 0.3}>{z.codigo}</text>
-			{#if !compacto}<text x={cx} y={cy + 0.42} text-anchor="middle" class="nombre-zona" fill={z.color}>{z.nombre}</text>{/if}
+			{#if !compacto}<text x={cx} y={cy + 0.42} text-anchor="middle" class="nombre-zona" fill={z.color}>{planta ? z.nombre.replace(/^altillo\s*·\s*/i, '').replace(/^./, (c) => c.toLocaleUpperCase('es')) : z.nombre}</text>{/if}
 		</g>
 	{/each}
 
 	<!-- Estructura: muros, pilares, entradas -->
+	{#if planta}
+	<g class="pointer-events-none">
+		<path d={muroAltillo} fill="none" stroke="var(--texto-2)" stroke-width={P.muro} stroke-linejoin="miter" />
+		{#each pilaresAltillo as p, i (i)}<rect x={p.x} y={p.y} width={p.ancho} height={p.alto} fill="var(--texto-2)" />{/each}
+		<!-- Barandilla del lado abierto, con el hueco de la escalera -->
+		<path d={barandilla} fill="none" stroke="var(--texto-2)" stroke-width="0.05" />
+		{#if !compacto}
+			<text x={AL.x - 0.27} y={AL.y + AL.alto / 2} text-anchor="middle" class="cota" transform={recto(AL.x - 0.27, AL.y + AL.alto / 2, -90)}>{m2(AL.alto)} m</text>
+			<text x={ES.x + ES.ancho / 2} y={yEscalera} text-anchor="middle" class="cota" transform={recto(ES.x + ES.ancho / 2, yEscalera - 0.07)}>BAJA</text>
+		{/if}
+	</g>
+	{:else}
 	<g class="pointer-events-none">
 		{#each muros as d (d)}<path {d} fill="none" stroke="var(--texto-2)" stroke-width={P.muro} stroke-linejoin="miter" />{/each}
 		<line x1={P.entrada.desde} y1={yF(P.entrada.desde)} x2={P.entrada.hasta} y2={yF(P.entrada.hasta)} stroke="var(--texto-3)" stroke-width="0.05" stroke-dasharray="0.15 0.1" />
@@ -242,17 +261,13 @@
 			<text x={P.ancho + 0.3} y={P.fondo / 2} text-anchor="middle" class="cota" transform={recto(P.ancho + 0.3, P.fondo / 2, 90)}>{m2(P.fondo)} m</text>
 			<text x={-0.27} y={P.fondo / 2} text-anchor="middle" class="cota" transform={recto(-0.27, P.fondo / 2, -90)}>{m2(P.fondo - yF(0))} m</text>
 			<text x={C.x / 2} y={P.fondo + 0.42} text-anchor="middle" class="cota">← {m2(P.ancho)} m →</text>
+			{#if hayAltillo}<text x={ES.x + ES.ancho / 2} y={yEscalera} text-anchor="middle" class="cota" transform={recto(ES.x + ES.ancho / 2, yEscalera - 0.07)}>SUBE</text>{/if}
 		{/if}
 	</g>
+	{/if}
 
 	{#if hayAltillo}
 		<g class="pointer-events-none">
-			{#if planta}
-				<!-- Barandilla del lado abierto -->
-				<line x1={AL.x} y1={AL.y + 0.25} x2={AL.x} y2={AL.y + AL.alto} stroke="var(--texto-2)" stroke-width="0.05" />
-			{:else if !compacto}
-				<line x1={AL.x} y1={AL.y + 0.25} x2={AL.x} y2={AL.y + AL.alto} stroke="var(--texto-3)" stroke-width="0.02" stroke-dasharray="0.1 0.1" />
-			{/if}
 			<rect x={ES.x} y={ES.y} width={ES.ancho} height={ES.alto} fill="var(--superficie-3)" stroke="var(--texto-3)" stroke-width="0.03" />
 			{#each peldanos as y (y)}<line x1={ES.x} y1={y} x2={ES.x + ES.ancho} y2={y} stroke="var(--texto-3)" stroke-width="0.02" />{/each}
 		</g>
@@ -283,6 +298,7 @@
 		{@const z = zonaDe(m)}
 		{@const color = z?.color ?? 'var(--texto-3)'}
 		{@const res = resaltados.includes(m.id)}
+		{@const r = rotulo(h, m.codigo)}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<g class="mueble {editable ? 'cursor-move' : 'cursor-pointer'} {res ? 'resaltado' : ''}" onpointerdown={(e) => empezar(e, m)}>
 			<rect x={h.x - 0.12} y={h.y - 0.12} width={h.ancho + 0.24} height={h.alto + 0.24} fill="transparent" />
@@ -304,7 +320,7 @@
 					<circle cx={h.x + h.ancho / 2} cy={h.y + h.alto / 2} r={Math.max(h.ancho, h.alto) * 0.6} fill="none" stroke="var(--acento)" stroke-width="0.025" class="radar" style="animation-delay: {retraso}s" />
 				{/each}
 			{/if}
-			<text x={h.x + h.ancho / 2} y={h.y + h.alto / 2 + 0.1} transform={codigoGirado(h)} text-anchor="middle" class="codigo-mueble" font-size={Math.min(0.3, Math.max(0.16, Math.min(h.ancho, h.alto) * 0.9))}>{m.codigo}</text>
+			<text x={h.x + h.ancho / 2} y={h.y + h.alto / 2 + r.letra * 0.35} transform={r.giro} text-anchor="middle" class="codigo-mueble" font-size={r.letra}>{m.codigo}</text>
 			{#if !compacto && cuentas[m.id] && Math.min(h.ancho, h.alto) >= 0.4}
 				<text x={h.x + h.ancho - 0.05} y={h.y + 0.16} transform={recto(h.x + h.ancho - 0.1, h.y + 0.1)} text-anchor="end" class="cuenta-mueble">{cuentas[m.id]}</text>
 			{/if}
