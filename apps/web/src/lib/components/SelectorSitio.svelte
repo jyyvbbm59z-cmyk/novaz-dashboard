@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Dónde está un artículo: zona → mueble → balda/cajón, con su código («Z1·E2·3»). Envía muebleId, nivel y zonaId.
-	import { codigoUbicacion, CONTENEDORES, MUEBLES, nivelValido, nombreDeNivel, nombreNivel, numerosNivel, ordenLetra } from '@novaz/core';
+	import { codigoUbicacion, CONTENEDORES, MUEBLES, PLANTAS, nivelValido, nombreDeNivel, nombreNivel, numerosNivel, ordenLetra } from '@novaz/core';
 	import type { Contenedor, Mueble, Zona } from '@novaz/core/schema';
 
 	let {
@@ -50,7 +50,7 @@
 		<select class="input min-w-0 flex-1" value={valor} onchange={(e) => elegir(e.currentTarget.value)} aria-label="Sitio">
 			<option value="">Sin ubicar</option>
 			{#each zonas as z (z.id)}
-				<optgroup label="{z.codigo} · {z.nombre}">
+				<optgroup label="{z.codigo} · {z.nombre}{z.planta && !/altillo/i.test(z.nombre) ? ` (${PLANTAS[z.planta] ?? 'Altillo'})` : ''}">
 					<option value="z:{z.id}">{z.codigo} · En la zona, sin mueble</option>
 					{#each muebles.filter((m) => m.zonaId === z.id) as m (m.id)}<option value="m:{m.id}">{z.codigo}·{m.codigo} · {m.nombre}</option>{/each}
 				</optgroup>

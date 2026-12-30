@@ -1,12 +1,18 @@
 import * as s from '@novaz/core/schema';
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, isNull } from 'drizzle-orm';
 import { adjuntosDe } from '$lib/server/adjuntos';
 import { cargarInventario } from '$lib/server/inventario';
 import { cargarPlano } from '$lib/server/ubicaciones';
-import { describirUbicacion } from '@novaz/core';
+import { veVehiculo } from '$lib/server/usuarios';
+import { describirUbicacion, herramientasFuera } from '@novaz/core';
 
 export const load = async ({ locals }) => {
-	const [inventario, plano] = await Promise.all([cargarInventario(locals.db), cargarPlano(locals.db)]);
+	const [inventario, plano, controles, faenas] = await Promise.all([
+		cargarInventario(locals.db),
+		cargarPlano(locals.db),
+		locals.db.select().from(s.controles).orderBy(desc(s.controles.fecha), desc(s.controles.id)),
+		locals.db.select().from(s.faenas).where(isNull(s.faenas.cerrada))
+	]);
 	// Cada artículo con su sitio descrito: código «Z1·E2·3» y texto
 	const articulos = inventario.map((a) => ({ ...a, sitio: describirUbicacion(a, plano.zonas, plano.muebles, plano.contenedores) }));
 	const movs = await locals.db
@@ -22,6 +28,9 @@ export const load = async ({ locals }) => {
 	const unicos = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => Boolean(x)))].sort((a, b) => a.localeCompare(b, 'es'));
 	return {
 		articulos,
+		controles,
+		/** Lo que está fuera de su sitio porque salió para una faena abierta. */
+		fuera: Object.fromEntries(herramientasFuera(faenas.map((f) => (f.vehiculoId && !veVehiculo(locals.yo, f.vehiculoId) ? { ...f, titulo: 'otra persona' } : f)))) as Record<number, { faenaId: number; titulo: string }>,
 		plano,
 		historial,
 		fotosInv: await adjuntosDe(locals.db, 'articulo', articulos.map((a) => a.id)),

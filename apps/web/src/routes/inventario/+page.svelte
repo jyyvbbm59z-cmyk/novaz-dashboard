@@ -3,7 +3,9 @@
 	import LocalizarHoja from '$comp/LocalizarHoja.svelte';
 	import ArticuloForm from '$comp/ArticuloForm.svelte';
 	import Hoja from '$comp/Hoja.svelte';
-	import { diasEntre, encaja, euros } from '@novaz/core';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { describirMedida, diasEntre, encaja, euros } from '@novaz/core';
 	import { Pencil, Plus, Search, Wrench } from '@lucide/svelte';
 
 	let { data } = $props();
@@ -15,7 +17,7 @@
 		herramientas.filter(
 			(a) =>
 				(!filtroEstado || a.estado === filtroEstado) &&
-				encaja(busqueda, `${a.nombre} ${a.marca ?? ''} ${a.referencia ?? ''} ${a.categoria ?? ''} ${a.ubicacion ?? ''} ${a.sitio.codigo ?? ''} ${a.sitio.texto ?? ''} ${a.numeroSerie ?? ''} ${a.notas ?? ''}`)
+				encaja(busqueda, `${a.nombre} ${a.marca ?? ''} ${a.referencia ?? ''} ${a.categoria ?? ''} ${a.ubicacion ?? ''} ${a.sitio.codigo ?? ''} ${a.sitio.texto ?? ''} ${a.numeroSerie ?? ''} ${a.notas ?? ''} ${a.alias ?? ''} ${a.medidas.map(describirMedida).join(' ')}`)
 		)
 	);
 	const grupos = $derived.by(() => {
@@ -39,7 +41,8 @@
 		perdida: { t: 'No la encuentro', c: 'var(--vencido)' },
 		baja: { t: 'De baja', c: 'var(--texto-3)' }
 	};
-	let hNueva = $state(false);
+	// ?nueva viene de «Registrar»
+	let hNueva = $state((() => page.url.searchParams.has('nueva'))());
 	let verId = $state<number | null>(null);
 	const viendo = $derived(data.articulos.find((a) => a.id === verId) ?? null);
 	// Tocar algo de la lista lo localiza en el plano; si aún no tiene sitio, se abre su ficha para ponérselo
@@ -67,6 +70,13 @@
 	$effect(() => {
 		if (!hVer) verId = null;
 	});
+	// ?ver=ID abre esa ficha (desde Control, Medidas o el buscador)
+	$effect(() => {
+		const id = Number(page.url.searchParams.get('ver'));
+		if (!id) return;
+		if (data.articulos.some((a) => a.id === id)) abrirFicha(id);
+		goto('/inventario', { replaceState: true, noScroll: true, keepFocus: true });
+	});
 </script>
 
 <svelte:head><title>Herramientas · {data.ajustes.nombreTaller}</title></svelte:head>
@@ -86,7 +96,7 @@
 {#if herramientas.length}<div class="mb-4 flex flex-wrap items-center gap-2">
 	<label class="relative min-w-48 flex-1">
 		<Search size={15} class="absolute top-1/2 left-3 -translate-y-1/2 text-texto-3" />
-		<input bind:value={busqueda} onkeyup={intro} class="input h-9 pl-9 text-sm" placeholder="Buscar herramienta, marca, nº de serie…" />
+		<input bind:value={busqueda} onkeyup={intro} class="input h-9 pl-9 text-sm" placeholder="Herramienta, medida, marca, cajón…" />
 	</label>
 	<select bind:value={filtroEstado} class="input h-9 w-auto text-sm">
 		<option value="">Todos los estados</option>
@@ -117,6 +127,7 @@
 									<span class="block truncate text-sm font-medium">{a.nombre}{a.cantidad > 1 ? ` ×${a.cantidad}` : ''}</span>
 									<span class="block truncate text-xs text-texto-3">{[a.marca, agrupar === 'ubicacion' ? a.categoria : a.sitio.texto, a.ubicacion && agrupar === 'ubicacion' ? a.ubicacion : null].filter(Boolean).join(' · ')}</span>
 								</span>
+								{#if data.fuera[a.id]}<span class="chip h-6 max-w-32 truncate text-[0.68rem] nivel-pronto" title="Fuera, en la faena «{data.fuera[a.id].titulo}»">En faena</span>{/if}
 								{#if a.sitio.codigo}<span class="shrink-0 font-mono text-xs font-semibold text-texto-2">{a.sitio.codigo}</span>{/if}
 								{#if a.estado !== 'ok'}<span class="chip h-6 text-[0.68rem]" style="color: {ESTADO[a.estado].c}"><span class="punto" style="background: {ESTADO[a.estado].c}"></span>{a.estado === 'prestada' && a.prestadaA ? a.prestadaA : ESTADO[a.estado].t}</span>{/if}
 							</button>

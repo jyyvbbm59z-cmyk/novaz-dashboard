@@ -18,15 +18,19 @@ export async function cargarPlano(db: Locals['db']) {
 }
 export type Plano = Awaited<ReturnType<typeof cargarPlano>>;
 
-/** La zona de un mueble: la que contiene su centro. */
 /** La zona de un mueble por dónde cae su centro. Si sigue dentro de la que ya tenía (p. ej. justo en la raya entre dos), se queda en esa. */
-async function zonaDelMueble(db: Locals['db'], m: { x: number; y: number; ancho: number; fondo: number; girado: boolean }, actual: number | null = null) {
+async function zonaDelMueble(db: Locals['db'], m: { x: number; y: number; ancho: number; fondo: number; girado: boolean }, actual: number | null = null, plantaNueva = 0) {
 	const h = huella(m);
-	const zonas = await db.select().from(s.zonas);
+	const todas = await db.select().from(s.zonas);
+	// Un mueble no cambia de planta al moverlo: solo cuentan las zonas de la suya
+	const planta = todas.find((z) => z.id === actual)?.planta ?? plantaNueva;
+	const zonas = todas.filter((z) => z.planta === planta);
 	const [cx, cy] = [h.x + h.ancho / 2, h.y + h.alto / 2];
 	const suya = zonas.find((z) => z.id === actual);
 	if (suya && cx >= suya.x && cx <= suya.x + suya.ancho && cy >= suya.y && cy <= suya.y + suya.alto) return suya.id;
-	return zonaEnPunto(cx, cy, zonas)?.id ?? null;
+	const zona = zonaEnPunto(cx, cy, zonas);
+	if (!zona && planta) throw new ErrorFormulario('Ahí ya no hay altillo: ponlo dentro de la plataforma');
+	return zona?.id ?? null;
 }
 
 const medida = (v: number | null, min: number, max: number, def: number) => (v == null || !Number.isFinite(v) ? def : Math.min(Math.max(v, min), max));
@@ -67,7 +71,7 @@ export async function guardarMueble(locals: Locals, fd: FormData) {
 		if (d) ((valores.disposicion = d), (valores.niveles = nivelesMueble({ tipo, disposicion: d }).length));
 	}
 	const antes = id ? await db.select({ zonaId: s.muebles.zonaId }).from(s.muebles).where(eq(s.muebles.id, id)).get() : null;
-	const zonaId = await zonaDelMueble(db, valores, antes?.zonaId ?? null);
+	const zonaId = await zonaDelMueble(db, valores, antes?.zonaId ?? null, f.entero('planta') ?? 0);
 	if (id) {
 		await db.update(s.muebles).set({ ...valores, zonaId }).where(eq(s.muebles.id, id));
 		// Lo que estaba en una balda que ya no existe se queda en el mueble, sin balda

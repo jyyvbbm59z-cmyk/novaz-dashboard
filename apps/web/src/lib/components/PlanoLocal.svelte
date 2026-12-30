@@ -1,14 +1,15 @@
 <script lang="ts">
 	// Plano del local a escala (metros): muros, pilares, entradas, zonas y muebles.
 	// En modo edición los muebles se arrastran y tocar un hueco propone un mueble nuevo ahí.
-	import { cajaCamara, huella, PLANO_LOCAL as P, VISTA_PLANO, type Rect } from '@novaz/core';
+	import { cajaCamara, huella, plantaDe, PLANO_LOCAL as P, VISTA_PLANO, type Rect } from '@novaz/core';
 	import { prefersReducedMotion, Tween } from 'svelte/motion';
 	import { cubicInOut } from 'svelte/easing';
 	import type { Mueble, Zona } from '@novaz/core/schema';
 
 	let {
-		zonas,
-		muebles,
+		zonas: todasZonas,
+		muebles: todosMuebles,
+		planta = 0,
 		cuentas = {},
 		resaltados = [],
 		seleccion = null,
@@ -32,6 +33,8 @@
 	}: {
 		zonas: Zona[];
 		muebles: Mueble[];
+		/** 0 = planta baja, 1 = altillo: solo se dibuja lo de esa planta. */
+		planta?: number;
 		/** Artículos por mueble (se muestra el número). */
 		cuentas?: Record<number, number>;
 		resaltados?: number[];
@@ -64,6 +67,13 @@
 		alMover?: (id: number, x: number, y: number) => void;
 	} = $props();
 
+	const zonas = $derived(todasZonas.filter((z) => z.planta === planta));
+	const muebles = $derived(todosMuebles.filter((m) => plantaDe(m, todasZonas) === planta));
+	const hayAltillo = $derived(todasZonas.some((z) => z.planta > 0));
+	const AL = P.altillo;
+	const ES = P.escalera;
+	const peldanos = Array.from({ length: 5 }, (_, i) => ES.y + (ES.alto * (i + 1)) / 6);
+
 	const yF = (x: number) => P.fachada.izq.y + ((P.fachada.der.y - P.fachada.izq.y) * x) / P.ancho;
 	/** Etiqueta de una zona, centrada en ella: el círculo con el código y, debajo, el nombre. */
 	function etiquetaZona(z: Rect) {
@@ -84,7 +94,7 @@
 		// Acercarse es animado; volver al plano entero es instantáneo
 		vista.set(cajaDe(enfoque), { duration: prefersReducedMotion.current || !enfoque ? 0 : 900 });
 	});
-	const zonaDe = (m: Mueble) => zonas.find((z) => z.id === m.zonaId);
+	const zonaDe = (m: Mueble) => todasZonas.find((z) => z.id === m.zonaId);
 
 	// Arrastre (solo en edición): posición provisional mientras se mueve
 	let svg: SVGSVGElement;
@@ -157,7 +167,7 @@
 	viewBox={caja(camara ?? vista.current)}
 	class="plano block h-auto w-full touch-none select-none {editable ? 'editando' : ''} {animando ? 'animando' : ''} {clase}"
 	role="img"
-	aria-label="Plano del local"
+	aria-label={planta ? 'Plano del altillo' : 'Plano del local'}
 	onpointermove={mover}
 	onpointerup={soltar}
 	onpointercancel={() => (arrastre = null)}
@@ -179,8 +189,11 @@
 
 	<g bind:this={dibujo} transform={giro}>
 	<!-- Suelo con rejilla de 1 m -->
-	<path d={interior} fill="var(--superficie-2)" />
-	{#if !animando}<path d={interior} fill="url(#rejilla)" />{/if}
+	<path d={interior} fill="var(--superficie-2)" opacity={planta ? 0.45 : 1} />
+	{#if planta}
+		<!-- El altillo: la plataforma, sobre la planta baja apagada -->
+		<g clip-path="url(#clip-local)"><rect x={AL.x} y={AL.y} width={AL.ancho} height={AL.alto} fill="var(--superficie-3)" /></g>
+	{:else if !animando}<path d={interior} fill="url(#rejilla)" />{/if}
 
 	<!-- Zonas -->
 	<g clip-path="url(#clip-local)">
@@ -231,6 +244,19 @@
 			<text x={C.x / 2} y={P.fondo + 0.42} text-anchor="middle" class="cota">← {m2(P.ancho)} m →</text>
 		{/if}
 	</g>
+
+	{#if hayAltillo}
+		<g class="pointer-events-none">
+			{#if planta}
+				<!-- Barandilla del lado abierto -->
+				<line x1={AL.x} y1={AL.y + 0.25} x2={AL.x} y2={AL.y + AL.alto} stroke="var(--texto-2)" stroke-width="0.05" />
+			{:else if !compacto}
+				<line x1={AL.x} y1={AL.y + 0.25} x2={AL.x} y2={AL.y + AL.alto} stroke="var(--texto-3)" stroke-width="0.02" stroke-dasharray="0.1 0.1" />
+			{/if}
+			<rect x={ES.x} y={ES.y} width={ES.ancho} height={ES.alto} fill="var(--superficie-3)" stroke="var(--texto-3)" stroke-width="0.03" />
+			{#each peldanos as y (y)}<line x1={ES.x} y1={y} x2={ES.x + ES.ancho} y2={y} stroke="var(--texto-3)" stroke-width="0.02" />{/each}
+		</g>
+	{/if}
 
 	<!-- Ruta desde la entrada: un rastro de luz que se va dibujando -->
 	{#if ruta && ruta.length > 1}

@@ -22,7 +22,12 @@ export const actions = {
 	recuento: accion(async ({ request, locals }) => {
 		const f = leer(await request.formData());
 		const lista = (k: string) => (f.texto(k) ?? '').split(',').map(Number).filter(Number.isInteger);
-		await guardarRecuento(locals, lista('presentes'), lista('faltan'));
+		// «12:3.5,40:0»: lo que se ha contado de cada consumible
+		const cantidades = (f.texto('cantidades') ?? '').split(',').flatMap((x) => {
+			const [id, c] = x.split(':').map(Number);
+			return Number.isInteger(id) && id > 0 && Number.isFinite(c) && c >= 0 ? [{ id, cantidad: c }] : [];
+		});
+		await guardarRecuento(locals, lista('presentes'), lista('faltan'), cantidades);
 		return { mensaje: 'Recuento guardado', momento: 'cajaCuadrada' };
 	}),
 	borrar: accion(async ({ request, locals, platform }) => {

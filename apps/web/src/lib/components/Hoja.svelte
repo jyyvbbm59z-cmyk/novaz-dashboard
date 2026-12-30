@@ -53,7 +53,6 @@
 	.hoja {
 		margin: auto auto 0;
 		width: 100%;
-		max-width: 100vw;
 		overflow: hidden;
 		max-height: 92dvh;
 		padding: 0 0 env(safe-area-inset-bottom);
@@ -70,6 +69,12 @@
 	.hoja::backdrop {
 		background: rgb(0 0 0 / 0.55);
 		backdrop-filter: blur(3px);
+	}
+	/* En el móvil ocupa todo el ancho; en escritorio manda `ancho` */
+	@media (max-width: 639px) {
+		.hoja {
+			max-width: 100vw;
+		}
 	}
 	@media (min-width: 640px) {
 		.hoja {

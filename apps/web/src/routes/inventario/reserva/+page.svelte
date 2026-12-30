@@ -12,7 +12,7 @@
 	let soloBajos = $state(false);
 	const visibles = $derived(
 		reserva
-			.filter((a) => (!soloBajos || bajoMinimo(a, a.cantidad)) && encaja(busqueda, `${a.nombre} ${a.marca ?? ''} ${a.referencia ?? ''} ${a.categoria ?? ''} ${a.sitio.codigo ?? ''} ${a.notas ?? ''}`))
+			.filter((a) => (!soloBajos || bajoMinimo(a, a.cantidad)) && encaja(busqueda, `${a.nombre} ${a.marca ?? ''} ${a.referencia ?? ''} ${a.categoria ?? ''} ${a.sitio.codigo ?? ''} ${a.notas ?? ''} ${a.alias ?? ''}`))
 			.sort((a, b) => Number(bajoMinimo(b, b.cantidad)) - Number(bajoMinimo(a, a.cantidad)) || a.nombre.localeCompare(b.nombre, 'es'))
 	);
 	const bajos = $derived(reserva.filter((a) => bajoMinimo(a, a.cantidad)).length);

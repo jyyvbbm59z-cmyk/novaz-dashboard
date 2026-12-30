@@ -2,11 +2,12 @@
 	// Ficha técnica del vehículo (nuestro manual): datos por secciones, sugerencias de lo que has usado,
 	// borrador con IA, importar/exportar «novaz-ficha» y procedimientos paso a paso.
 	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import Hoja from '$comp/Hoja.svelte';
 	import { accion, enviar } from '$lib/enviar';
 	import { SECCIONES_FICHA, type DatoPlantilla, type Sugerencia } from '@novaz/core';
 	import type { DatoTecnico, Procedimiento } from '@novaz/core/schema';
-	import { BadgeCheck, BookOpen, Clock, Download, FileDown, FileUp, ListOrdered, MapPin, Pencil, Plus, Sparkles, Trash2, Wrench } from '@lucide/svelte';
+	import { BadgeCheck, BookOpen, ClipboardList, Clock, Download, FileDown, FileUp, ListOrdered, MapPin, Pencil, Plus, Sparkles, Trash2, Wrench } from '@lucide/svelte';
 
 	let {
 		ficha,
@@ -274,6 +275,7 @@
 				{/each}
 			</ol>
 			{#if p.notas}<p class="text-sm text-texto-3">{p.notas}</p>{/if}
+			{#if p.herramientas.length && page.data.permisos?.includes('inventario')}<a href="/faenas?vehiculo={p.vehiculoId}&proc={p.id}" class="btn btn-acento h-11"><ClipboardList size={16} /> Preparar la faena</a>{/if}
 			<div class="grid grid-cols-2 gap-2 {editable ? '' : 'hidden'}">
 				<button class="btn" onclick={() => editarProc(p)}><Pencil size={15} /> Editar</button>
 				<button class="btn text-vencido" onclick={() => confirm(`¿Borrar «${p.titulo}»?`) && accion('?/borrarProcedimiento', { id: p.id }).then(() => (hProc = false))}><Trash2 size={15} /> Borrar</button>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import Placa from '$comp/Placa.svelte';
+	import { encaja } from '@novaz/core';
 	import { Search } from '@lucide/svelte';
 
 	interface Resultado {
@@ -10,11 +11,16 @@
 		matricula?: string | null;
 		href: string;
 	}
+	interface Destino {
+		href: string;
+		texto: string;
+	}
 
 	let {
 		abierto = $bindable(false),
-		vehiculos
-	}: { abierto?: boolean; vehiculos: { id: number; alias: string; matricula: string | null }[] } = $props();
+		vehiculos,
+		paginas = []
+	}: { abierto?: boolean; vehiculos: { id: number; alias: string; matricula: string | null }[]; paginas?: Destino[] } = $props();
 
 	let dlg: HTMLDialogElement;
 	let q = $state('');
@@ -31,10 +37,13 @@
 		} else if (!abierto && dlg.open) dlg.close();
 	});
 
-	const sugerencias = $derived<Resultado[]>(
-		vehiculos.slice(0, 8).map((v) => ({ grupo: 'Vehículos', titulo: v.alias, sub: '', matricula: v.matricula, href: `/flota/${v.id}` }))
-	);
-	const lista = $derived(q.trim().length >= 2 ? resultados : sugerencias);
+	const aPagina = (p: Destino): Resultado => ({ grupo: 'Ir a', titulo: p.texto, sub: '', href: p.href });
+	const sugerencias = $derived<Resultado[]>([
+		...paginas.filter((p) => /faenas\?|medidas|plano$/.test(p.href)).map(aPagina),
+		...vehiculos.slice(0, 6).map((v) => ({ grupo: 'Vehículos', titulo: v.alias, sub: '', matricula: v.matricula, href: `/flota/${v.id}` }))
+	]);
+	// Las páginas de la app también se buscan: «plano», «recuento», «facturas»…
+	const lista = $derived(q.trim().length >= 2 ? [...resultados, ...paginas.filter((p) => encaja(q, p.texto)).map(aPagina)] : sugerencias);
 
 	function buscar() {
 		clearTimeout(temporizador);
@@ -79,7 +88,7 @@
 			oninput={buscar}
 			onkeydown={teclas}
 			autofocus
-			placeholder="Vehículo, matrícula, póliza, entrada…"
+			placeholder="Herramienta, llave de 17, matrícula, póliza…"
 			class="h-14 flex-1 bg-transparent text-base outline-none placeholder:text-texto-3"
 		/>
 	</div>

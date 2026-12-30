@@ -1,7 +1,7 @@
 import * as s from '@novaz/core/schema';
-import { and, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or } from 'drizzle-orm';
 import { avanceRestauraciones } from '$lib/server/datos';
-import { cargarAlertas, diasEntre, estadoTaller, sesionesRecomendadas, textoDias, type Nivel, type Permiso } from '@novaz/core';
+import { cargarAlertas, diasEntre, estadoControl, sinVolver, estadoTaller, sesionesRecomendadas, textoDias, type Nivel, type Permiso } from '@novaz/core';
 import { libros } from '$lib/server/contabilidad';
 import { soloVisibles } from '$lib/server/usuarios';
 
@@ -106,6 +106,26 @@ export const load = async ({ locals }) => {
 			href: '/inventario',
 			orden: 1000
 		});
+	if (ver('inventario')) {
+		const [articulos, controles, faenas] = await Promise.all([
+			db.select().from(s.articulos).where(and(ne(s.articulos.estado, 'baja'), or(isNotNull(s.articulos.controlMeses), isNotNull(s.articulos.caducidad)))),
+			db.select().from(s.controles),
+			db.select().from(s.faenas).where(isNull(s.faenas.cerrada))
+		]);
+		// Lo que nunca se ha comprobado no molesta aquí: se ve en Control
+		const comprobar = articulos.filter((a) => ['vencido', 'no_apta'].includes(estadoControl(a, controles, hoy)?.nivel ?? ''));
+		if (comprobar.length)
+			asuntos.push({ clave: 'controles', nivel: 'urgente', titulo: comprobar.length === 1 ? `Comprobar ${comprobar[0].nombre}` : `Comprobar ${comprobar.length} herramientas de medida`, contexto: 'Inventario · control', cuando: '', href: '/inventario/control', orden: 1000 });
+		for (const a of articulos) {
+			const dias = a.caducidad ? diasEntre(hoy, a.caducidad) : null;
+			if (dias == null || dias > 30) continue;
+			asuntos.push({ clave: `caduca:${a.id}`, nivel: dias < 0 ? 'vencido' : 'pronto', titulo: `${dias < 0 ? 'Caducado' : 'Caduca'}: ${a.nombre}`, contexto: 'Inventario', cuando: textoDias(dias), href: '/inventario/control', orden: dias });
+		}
+		for (const f of soloVisibles(locals.yo, faenas, (x) => x.vehiculoId)) {
+			const fuera = sinVolver(f.lineas).length;
+			asuntos.push({ clave: `faena:${f.id}`, nivel: fuera ? 'pronto' : 'normal', titulo: f.titulo, contexto: fuera ? `Faena abierta · ${fuera} ${fuera === 1 ? 'herramienta fuera' : 'herramientas fuera'} de su sitio` : 'Faena preparada', cuando: '', href: `/faenas/${f.id}`, orden: 0 });
+		}
+	}
 	asuntos.sort((a, b) => PESO[a.nivel] - PESO[b.nivel] || a.orden - b.orden);
 
 	// El próximo papel que vence, aunque falte mucho (si no está ya en la lista)

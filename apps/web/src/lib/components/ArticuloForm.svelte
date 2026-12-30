@@ -4,11 +4,12 @@
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import ColaFotos from '$comp/ColaFotos.svelte';
+	import MedidasCampo from '$comp/MedidasCampo.svelte';
 	import SelectorSitio from '$comp/SelectorSitio.svelte';
 	import { avisar } from '$lib/avisos.svelte';
 	import { enviar } from '$lib/enviar';
 	import { subirArchivo } from '$lib/imagenes';
-	import { eurosInput } from '@novaz/core';
+	import { eurosInput, proponerMedidas, type Medida } from '@novaz/core';
 	import type { Articulo, TipoArticulo } from '@novaz/core/schema';
 
 	let {
@@ -43,6 +44,12 @@
 	let nivel = $state((() => articulo?.nivel ?? sitio?.nivel ?? null)());
 	let zonaId = $state((() => articulo?.zonaId ?? sitio?.zonaId ?? null)());
 	let contenedorId = $state((() => articulo?.contenedorId ?? sitio?.contenedorId ?? null)());
+	// Copia propia: lo que se toca no cambia la ficha hasta guardar
+	let medidas = $state<Medida[]>((() => (articulo?.medidas ?? []).map((m) => ({ ...m })))());
+	/** «Vaso 17 1/2"» ya dice su medida: se propone sola al escribir el nombre. */
+	const proponer = (nombre: string) => {
+		if (tipo === 'herramienta' && !medidas.length) medidas = proponerMedidas(nombre);
+	};
 	const ESTADOS = [
 		['ok', 'Bien'],
 		['reparar', 'A reparar'],
@@ -73,7 +80,7 @@
 		</div>
 	{/if}
 
-	<label class="campo"><span>Nombre *</span><input name="nombre" class="input" required value={articulo?.nombre ?? ''} placeholder={tipo === 'herramienta' ? 'Llave dinamométrica 1/2"' : tipo === 'recambio' ? 'Filtro de aceite HF138' : 'Aceite Motul 7100 10W40'} /></label>
+	<label class="campo"><span>Nombre *</span><input name="nombre" class="input" required onblur={(e) => proponer(e.currentTarget.value)} value={articulo?.nombre ?? ''} placeholder={tipo === 'herramienta' ? 'Llave dinamométrica 1/2"' : tipo === 'recambio' ? 'Filtro de aceite HF138' : 'Aceite Motul 7100 10W40'} /></label>
 	<div class="grid grid-cols-2 gap-3">
 		<label class="campo"><span>Marca</span><input name="marca" class="input" value={articulo?.marca ?? ''} /></label>
 		<label class="campo"><span>{tipo === 'herramienta' ? 'Modelo' : 'Referencia'}</span><input name="referencia" class="input font-mono" value={articulo?.referencia ?? ''} /></label>
@@ -92,6 +99,7 @@
 	</div>
 
 	{#if tipo === 'herramienta'}
+		<MedidasCampo bind:medidas />
 		<fieldset class="campo">
 			<span>Estado</span>
 			<div class="flex flex-wrap gap-2">
@@ -107,6 +115,7 @@
 		{/if}
 		<div class="grid grid-cols-2 gap-3">
 			<label class="campo"><span>Nº de serie</span><input name="numeroSerie" class="input font-mono" value={articulo?.numeroSerie ?? ''} /></label>
+			<label class="campo"><span>Comprobar cada (meses)</span><input name="controlMeses" class="input" inputmode="numeric" value={articulo?.controlMeses ?? ''} placeholder="Solo si se calibra" /></label>
 			{#if !articulo}<label class="campo"><span>Cantidad</span><input name="cantidadInicial" class="input" inputmode="decimal" value="1" /></label>{/if}
 		</div>
 	{:else}
@@ -118,6 +127,7 @@
 			</label>
 			<label class="campo"><span>Mínimo</span><input name="stockMinimo" class="input" inputmode="decimal" value={articulo?.stockMinimo ?? ''} placeholder="Avisar al bajar de…" /></label>
 		</div>
+		<label class="campo"><span>Caduca</span><input type="date" name="caducidad" class="input" value={articulo?.caducidad ?? ''} /></label>
 		{#if vehiculos.length}
 			<fieldset class="campo">
 				<span>Sirve para (vacío = cualquiera)</span>
@@ -137,6 +147,7 @@
 		<label class="campo"><span>Comprada</span><input type="date" name="fechaCompra" class="input px-2" value={articulo?.fechaCompra ?? (articulo ? '' : hoy)} /></label>
 		<label class="campo"><span>Proveedor</span><input name="proveedor" class="input" value={articulo?.proveedor ?? ''} /></label>
 	</div>
+	<label class="campo"><span>También la llamas</span><input name="alias" class="input" value={articulo?.alias ?? ''} placeholder="reculapistones; empujapistones" /><span class="text-xs text-texto-3">Con esos nombres también saldrá al buscar.</span></label>
 	<label class="campo"><span>Notas</span><textarea name="notas" class="input" rows="2">{articulo?.notas ?? ''}</textarea></label>
 	{#if !articulo}<div class="campo"><span>Fotos</span><ColaFotos bind:fotos /></div>{/if}
 	<button class="btn btn-acento h-12">{articulo ? 'Guardar' : 'Añadir al inventario'}</button>

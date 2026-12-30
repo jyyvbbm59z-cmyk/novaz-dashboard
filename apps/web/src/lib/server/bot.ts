@@ -1,6 +1,6 @@
 // Bot de Telegram en las dos direcciones: lo que entiende se confirma con un botón, se apunta en la app y se puede deshacer.
 import {
-	buscarArticulos,
+	buscarInventario,
 	buscarEnFicha,
 	CONTENEDORES,
 	leerDestino,
@@ -354,7 +354,7 @@ export async function responderConsulta(locals: Locals, i: Extract<Intencion, { 
 	if (i.tema === 'donde') {
 		if (!i.buscar) return '¿Qué buscas? Por ejemplo: <i>¿Dónde está la dinamométrica?</i>';
 		const [articulos, plano] = await Promise.all([db.select().from(s.articulos).where(ne(s.articulos.estado, 'baja')), cargarPlano(db)]);
-		const hallados = buscarArticulos(i.buscar, articulos, 5);
+		const hallados = buscarInventario(i.buscar, articulos, 5);
 		if (!hallados.length) return `No tengo nada parecido a «${esc(i.buscar)}» en el inventario.`;
 		return hallados
 			.map((a) => {

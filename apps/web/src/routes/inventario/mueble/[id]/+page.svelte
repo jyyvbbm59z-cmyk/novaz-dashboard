@@ -281,7 +281,7 @@
 				/>
 			</div>
 		{/if}
-		<div class="tarjeta p-2"><PlanoLocal zonas={data.plano.zonas} muebles={data.plano.muebles} resaltados={[m.id]} seleccion={m.id} compacto /></div>
+		<div class="tarjeta p-2"><PlanoLocal zonas={data.plano.zonas} muebles={data.plano.muebles} planta={zona?.planta ?? 0} resaltados={[m.id]} seleccion={m.id} compacto /></div>
 	</aside>
 </div>
 

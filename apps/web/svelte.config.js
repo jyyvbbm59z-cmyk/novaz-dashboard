@@ -6,7 +6,8 @@ const config = {
 	preprocess: vitePreprocess(),
 	kit: {
 		// En local se usa el entorno «local» de wrangler.jsonc (sin Workers AI)
-		adapter: adapter({ platformProxy: { environment: 'local' } }),
+		// NOVAZ_ESTADO: otra carpeta de datos, para probar sin tocar los de siempre
+		adapter: adapter({ platformProxy: { environment: 'local', ...(process.env.NOVAZ_ESTADO ? { persist: { path: process.env.NOVAZ_ESTADO } } : {}) } }),
 		alias: { $comp: 'src/lib/components' }
 	}
 };

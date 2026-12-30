@@ -33,6 +33,14 @@ describe('inventario', () => {
 		expect(articuloCoincide('Filtro de aceite', { nombre: 'Filtro aceite HF138' })).toBe(true);
 		expect(articuloCoincide('Aceite de motor', { nombre: 'Aceite Motul 7100 10W40' })).toBe(true);
 		expect(articuloCoincide('Filtro de aceite', { nombre: 'Aceite Motul 7100' })).toBe(false);
+		expect(articuloCoincide('Aceite de motor', { nombre: 'Filtro de aceite HF138' })).toBe(false);
+		expect(articuloCoincide('Aceite de motor', { nombre: 'Aceite para bombas de vacío' })).toBe(false);
+		expect(articuloCoincide('Aceite de horquilla', { nombre: 'Aceite Motul 7100 10W40' })).toBe(false);
+		expect(articuloCoincide('Aceite de horquilla', { nombre: 'Aceite horquilla 10W' })).toBe(true);
+		expect(articuloCoincide('Aceite de motor', { nombre: 'Aceite Castrol 2T' })).toBe(false);
+		expect(articuloCoincide('Aceite de la caja de cambios', { nombre: 'Aceite de cambio 75W80' })).toBe(true);
+		expect(articuloCoincide('Líquido de frenos', { nombre: 'Líquido refrigerante' })).toBe(false);
+		expect(articuloCoincide('Líquido de frenos', { nombre: 'Líquido de frenos DOT 4' })).toBe(true);
 		expect(articuloCoincide('Bujías', { nombre: 'Bujía', referencia: 'NGK CR9EK' })).toBe(true);
 		expect(articuloCoincide('Latiguillos de freno', { nombre: 'Latiguillo freno delantero' })).toBe(true);
 	});

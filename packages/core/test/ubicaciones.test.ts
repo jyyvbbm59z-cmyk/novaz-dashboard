@@ -223,3 +223,18 @@ describe('filtro de listas por palabras', () => {
 		expect(encaja('dinamometrica', 'Llave dinamométrica Facom')).toBe(true);
 	});
 });
+
+describe('el altillo', () => {
+	it('se sube por la escalera del fondo y el camino acaba delante del mueble', () => {
+		const zona = { x: 3.4, y: 7.9, ancho: 3.77, alto: 3.56 };
+		const c = caminoEnLocal({ x: 6.25, y: 11, ancho: 0.9, alto: 0.4 }, { mueble: true, zona, altillo: true });
+		const e = PLANO_LOCAL.escalera;
+		const enEje = (p: Pt) => p.x > e.x && p.x < e.x + e.ancho;
+		// Pasa por el pie y por la cabeza de la escalera, en ese orden
+		const pie = c.findIndex((p) => p.y > e.y + e.alto && enEje(p));
+		expect(pie).toBeGreaterThan(0);
+		expect(c[pie + 1].y).toBeLessThan(e.y);
+		expect(enEje(c[pie + 1])).toBe(true);
+		expect(Math.hypot(c.at(-1)!.x - 6.7, c.at(-1)!.y - 11.2)).toBeLessThan(0.6);
+	});
+});

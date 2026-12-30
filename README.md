@@ -20,7 +20,19 @@ contabilidad:
 - Libros: diario, mayor, pérdidas y ganancias, balance, IVA trimestral (303 simulado),
   inmovilizado con amortización y plan de cuentas editable.
 
-**Siguientes:** Clientes y facturas → Inventario.
+**Taller e inventario:**
+
+- **Medidas**: qué herramienta lleva un 17 o un Torx 30 y dónde está, qué dinamométrica va para cada
+  par y qué huecos tienen tus juegos. También por rosca (M4–M14: cabeza, Allen y broca de roscar).
+- **Faenas**: eliges el trabajo y sale qué sacar, de qué cajón y en qué orden, con lo que falta por
+  comprar. Al terminar pide cuentas de lo que no ha vuelto, descuenta lo gastado y lo apunta en el historial.
+- **Control**: comprobación periódica de las dinamométricas, caducidades, juegos incompletos, recuento
+  (también de cantidades) y lo que no aparece.
+- **Plano** del local y del altillo, con el camino iluminado hasta cada cosa.
+- El buscador (Ctrl K) y el bot entienden medidas y pares: «llave de 17», «23 Nm».
+
+Para probar sin tocar tus datos locales: `NOVAZ_ESTADO=/otra/carpeta/v3 npm run dev`.
+
 Diseño: [`docs/specs/`](docs/specs/).
 
 ---

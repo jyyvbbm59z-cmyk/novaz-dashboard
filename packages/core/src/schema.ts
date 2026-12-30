@@ -3,6 +3,8 @@ import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from
 import type { CampoDef, FasePlantilla } from './campos';
 import type { LineaFactura } from './facturacion';
 import type { DisposicionMueble } from './ubicaciones';
+import type { Medida } from './medidas';
+import type { LineaFaena } from './faenas';
 
 export interface TareaHecha {
 	plan: string;
@@ -470,6 +472,8 @@ export const zonas = sqliteTable('zonas', {
 	alto: real('alto').notNull(),
 	notas: text('notas'),
 	orden: integer('orden').notNull().default(0),
+	/** 0 = planta baja, 1 = altillo. Un mueble está en la planta de su zona. */
+	planta: integer('planta').notNull().default(0),
 	creado: creado()
 });
 
@@ -563,6 +567,14 @@ export const articulos = sqliteTable(
 		portadaId: integer('portada_id'),
 		/** Última vez que se comprobó en un recuento que estaba en su sitio. */
 		ultimoRecuento: text('ultimo_recuento'),
+		/** Qué medidas cubre (vasos 8-19, Torx 10-40, 5-25 Nm…) y cuáles le faltan al juego. */
+		medidas: text('medidas', { mode: 'json' }).$type<Medida[]>().notNull().default([]),
+		/** Otros nombres por los que se busca («reculapistones»). */
+		alias: text('alias'),
+		/** Cada cuántos meses hay que comprobarla (dinamométricas, instrumentos de medida). */
+		controlMeses: integer('control_meses'),
+		/** Caduca (líquido de frenos, selladores, parches…). */
+		caducidad: text('caducidad'),
 		creado: creado()
 	},
 	(t) => [index('articulos_tipo_idx').on(t.tipo)]
@@ -589,6 +601,48 @@ export const stock = sqliteTable(
 	},
 	(t) => [index('stock_articulo_idx').on(t.articuloId), index('stock_entrada_idx').on(t.entradaId)]
 );
+
+/** Comprobaciones de una herramienta de medida: cuándo y si daba bien. */
+export const controles = sqliteTable(
+	'controles',
+	{
+		id: id(),
+		articuloId: integer('articulo_id')
+			.notNull()
+			.references(() => articulos.id, { onDelete: 'cascade' }),
+		fecha: text('fecha').notNull(),
+		apta: bool('apta').notNull().default(true),
+		notas: text('notas'),
+		creado: creado()
+	},
+	(t) => [index('controles_articulo_idx').on(t.articuloId)]
+);
+export type Control = typeof controles.$inferSelect;
+
+/** Una faena preparada: lo que se saca para un trabajo y lo que ha vuelto a su sitio. */
+export const faenas = sqliteTable('faenas', {
+	id: id(),
+	titulo: text('titulo').notNull(),
+	vehiculoId: integer('vehiculo_id').references(() => vehiculos.id, { onDelete: 'set null' }),
+	/** Procedimientos y revisiones de los que salió: sus pasos se siguen desde aquí y al cerrar cuentan como hechas. */
+	procedimientoIds: text('procedimiento_ids', { mode: 'json' }).$type<number[]>().notNull().default([]),
+	planIds: text('plan_ids', { mode: 'json' }).$type<number[]>().notNull().default([]),
+	lineas: text('lineas', { mode: 'json' }).$type<LineaFaena[]>().notNull().default([]),
+	/** Fecha en que se cerró (null = abierta). */
+	cerrada: text('cerrada'),
+	creado: creado()
+});
+export type Faena = typeof faenas.$inferSelect;
+
+/** «Vacuómetro 09913-13121» es el sincronizador de carburadores: lo que un manual pide y con qué se hace aquí. */
+export const equivalencias = sqliteTable('equivalencias', {
+	id: id(),
+	/** El texto del procedimiento, normalizado. */
+	clave: text('clave').notNull().unique(),
+	/** null = no hace falta buscarlo en el inventario (trapos, un bote…). */
+	articuloId: integer('articulo_id').references(() => articulos.id, { onDelete: 'cascade' }),
+	creado: creado()
+});
 
 /** Cosas apuntadas a mano en la lista de la compra (las automáticas se calculan). */
 export const listaCompra = sqliteTable('lista_compra', {

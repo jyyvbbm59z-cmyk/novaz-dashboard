@@ -3,7 +3,7 @@
 	// el plano entero con el mueble señalado → una luz sale de la persiana y recorre el camino mientras la cámara la sigue
 	// y se acerca → el mueble se despliega desde su sitio en el plano → una luz cae flotando hasta la balda y se posa
 	// (con física de muelle) → el nombre aparece letra a letra.
-	import { caminoEnLocal, nivelValido, nombreNivel, cajaCamara, codigoUbicacion, CONTENEDORES, huella, MUEBLES, VISTA_PLANO, type Camara } from '@novaz/core';
+	import { caminoEnLocal, plantaDe, PLANO_LOCAL, PLANTAS, nivelValido, nombreNivel, cajaCamara, codigoUbicacion, CONTENEDORES, huella, MUEBLES, VISTA_PLANO, type Camara } from '@novaz/core';
 	import type { Contenedor, Mueble, Zona } from '@novaz/core/schema';
 	import { ArrowRight, RotateCcw, X } from '@lucide/svelte';
 	import { prefersReducedMotion, Spring } from 'svelte/motion';
@@ -40,12 +40,13 @@
 
 	const mueble = $derived(muebles.find((m) => m.id === articulo.muebleId) ?? null);
 	const zona = $derived(zonas.find((z) => z.id === (mueble ? mueble.zonaId : articulo.zonaId)) ?? null);
+	const planta = $derived(zona?.planta ?? 0);
 	const destino = $derived(mueble ? huella(mueble) : zona);
 	const nivel = $derived(mueble && nivelValido(mueble, articulo.nivel) ? articulo.nivel : null);
 	const contenedor = $derived(contenedores.find((c) => c.id === articulo.contenedorId) ?? null);
 
 	// ─── El camino: de la persiana al mueble por los pasillos, con las esquinas redondeadas ─────
-	const esquinas = (): Pt[] => (destino ? caminoEnLocal(destino, { mueble: !!mueble, zona, otros: muebles.filter((x) => x.id !== mueble?.id).map(huella) }) : []);
+	const esquinas = (): Pt[] => (destino ? caminoEnLocal(destino, { mueble: !!mueble, zona, altillo: planta > 0, otros: muebles.filter((x) => x.id !== mueble?.id && plantaDe(x, zonas) === planta).map(huella) }) : []);
 	/** Polilínea → curva muestreada (arcos suaves en cada giro). */
 	function suavizar(pts: Pt[], radio = 0.8): Pt[] {
 		if (pts.length < 3) return pts;
@@ -72,6 +73,13 @@
 		for (let i = 1; i < ruta.length; i++) acum.push(acum[i - 1] + Math.hypot(ruta[i].x - ruta[i - 1].x, ruta[i].y - ruta[i - 1].y));
 		return acum;
 	});
+	// Al altillo se sube: el plano cambia de planta cuando la luz pisa la escalera
+	const subida = $derived.by(() => {
+		if (!planta) return 0;
+		const e = PLANO_LOCAL.escalera;
+		const i = ruta.findIndex((p) => p.x > e.x && p.x < e.x + e.ancho && p.y > e.y && p.y < e.y + e.alto * 0.6);
+		return i < 0 ? 0 : tramos[i] / (tramos[tramos.length - 1] || 1);
+	});
 	function puntoEn(p: number): Pt {
 		const total = tramos[tramos.length - 1] || 1;
 		const objetivo = p * total;
@@ -84,6 +92,7 @@
 	// ─── Estado de la animación ──────────────────────────────────────────────
 	let fase = $state<Fase>('mirar');
 	let progreso = $state(0);
+	const plantaVista = $derived(planta && progreso >= subida ? planta : 0);
 	let cometa = $state<Pt | null>(null);
 	let camara = $state<Camara>(VISTA_PLANO);
 	const foco = new Spring(0.3, { stiffness: 0.07, damping: 0.3 });
@@ -205,6 +214,7 @@
 
 	const pasos = $derived(
 		[
+			planta > 0 && { k: 'mirar' as Fase, t: PLANTAS[planta] ?? 'Altillo' },
 			zona && { k: 'mirar' as Fase, t: `Zona ${zona.codigo} · ${zona.nombre}` },
 			mueble && { k: 'llegada' as Fase, t: `${mueble.nombre} ${mueble.codigo}` },
 			mueble && nivel != null && { k: 'balda' as Fase, t: nombreNivel(mueble, nivel) },
@@ -233,6 +243,7 @@
 		<PlanoLocal
 			{zonas}
 			{muebles}
+			planta={plantaVista}
 			{camara}
 			{ruta}
 			progresoRuta={progreso}

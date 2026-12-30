@@ -25,7 +25,7 @@
 		{#if data.permisos.includes('vehiculos')}<a href="/agenda" class="btn h-9 text-sm"><CalendarDays size={16} /> Agenda</a>{/if}
 	</div>
 	<p class="mt-1 text-sm text-texto-2">
-		{#if atencion}<strong class="text-texto">{atencion} {atencion === 1 ? 'asunto requiere' : 'asuntos requieren'} atención</strong> · {/if}{data.asuntos.length
+		{#if atencion}<strong class="text-texto">{atencion} {atencion === 1 ? 'asunto requiere' : 'asuntos requieren'} atención</strong>{' · '}{/if}{data.asuntos.length
 			? `${data.asuntos.length} ${data.asuntos.length === 1 ? 'cosa pendiente' : 'cosas pendientes'}`
 			: 'Nada pendiente'}
 	</p>
@@ -39,12 +39,12 @@
 				{#each visibles as a (a.clave)}
 					<li class="flex items-stretch">
 						<span class="w-1 shrink-0" style="background: {COLOR[a.nivel]}"></span>
-						<a href={a.href} class="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 transition hover:bg-superficie-2">
+						<a href={a.href} class="flex min-w-0 flex-1 gap-x-3 gap-y-0.5 px-4 py-3 transition hover:bg-superficie-2 max-sm:flex-col sm:items-center">
 							<div class="min-w-0 flex-1">
-								<p class="truncate text-sm font-medium">{a.titulo}</p>
+								<p class="line-clamp-2 text-sm font-medium sm:truncate">{a.titulo}</p>
 								<p class="truncate text-xs text-texto-3">{a.contexto}</p>
 							</div>
-							{#if a.cuando}<span class="shrink-0 text-right text-xs font-semibold {a.nivel === 'vencido' ? 'nivel-vencido' : a.nivel === 'urgente' ? 'nivel-urgente' : 'text-texto-2'}">{a.cuando}</span>{/if}
+							{#if a.cuando}<span class="shrink-0 text-xs font-semibold sm:text-right {a.nivel === 'vencido' ? 'nivel-vencido' : a.nivel === 'urgente' ? 'nivel-urgente' : 'text-texto-2'}">{a.cuando}</span>{/if}
 						</a>
 						{#if a.tareaLocalId}
 							<button

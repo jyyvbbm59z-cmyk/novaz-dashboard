@@ -8,7 +8,7 @@
 	import Placa from '$comp/Placa.svelte';
 	import SubirArchivos from '$comp/SubirArchivos.svelte';
 	import { accion, enviar } from '$lib/enviar';
-	import { ArrowLeft, Check, CircleAlert, Fuel, Gauge, ListChecks, NotebookPen, ReceiptText, Warehouse } from '@lucide/svelte';
+	import { ArrowLeft, Check, CircleAlert, Fuel, Gauge, Boxes, ClipboardList, ListChecks, NotebookPen, ReceiptText, Warehouse } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 
 	let { data } = $props();
@@ -68,6 +68,12 @@
 				<span class="block text-xs text-texto-3">Una pared que pintar, una humedad, el extintor…</span>
 			</span>
 		</a>{/if}
+		{#if data.permisos.includes('inventario')}
+			<div class="-mt-3 mb-6 grid grid-cols-2 gap-2.5">
+				<a href="/faenas?nueva" class="tarjeta flex items-center gap-3 p-4 text-sm font-semibold transition hover:border-acento/50 active:scale-[0.98]"><ClipboardList size={22} class="shrink-0 text-texto-2" /> Preparar una faena</a>
+				<a href="/inventario?nueva" class="tarjeta flex items-center gap-3 p-4 text-sm font-semibold transition hover:border-acento/50 active:scale-[0.98]"><Boxes size={22} class="shrink-0 text-texto-2" /> Algo al inventario</a>
+			</div>
+		{/if}
 		<h2 class="mb-3 text-lg">{dinero || local ? 'O de un vehículo' : '¿De qué vehículo?'}</h2>
 		{#if !vehiculos.length}
 			<div class="vacio">No hay vehículos. <a href="/flota/nuevo" class="text-acento">Da de alta el primero</a>.</div>

@@ -10,6 +10,7 @@ describe('permisos', () => {
 		expect(permisoDeRuta('/agenda')).toBe('vehiculos');
 		expect(permisoDeRuta('/inventario/mueble/2')).toBe('inventario');
 		expect(permisoDeRuta('/compras')).toBe('inventario');
+		expect(permisoDeRuta('/faenas/3')).toBe('inventario');
 		expect(permisoDeRuta('/local')).toBe('local');
 		expect(permisoDeRuta('/ajustes/usuarios')).toBe('ajustes');
 		expect(permisoDeRuta('/')).toBeNull();

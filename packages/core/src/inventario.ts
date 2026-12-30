@@ -31,12 +31,26 @@ export function piezasDeTareas(tareas: string[]): string[] {
 	return piezas;
 }
 
+const OTRA_COSA = new Set(['filtro', 'tapon', 'bomba', 'junta', 'deposito', 'sensor', 'aditivo', 'limpiador', 'embudo', 'llave']);
+
+// Aceites y líquidos: equivocarse de uso rompe cosas, así que el uso tiene que ser el mismo. Sin decirlo, «aceite» es el de motor.
+const FLUIDOS = new Set(['aceite', 'liquido', 'grasa', 'valvulina']);
+const USOS: Record<string, RegExp> = {
+	vacio: /\bvacio/, compresor: /\bcompresor/, hidraulico: /\bhidraulic/, horquilla: /\b(horquilla|suspension)/, cadena: /\bcadena/, cambio: /\b(cambio|caja|transmision)/,
+	diferencial: /\bdiferencial/, direccion: /\bdireccion/, corte: /\b(corte|taladrina)/, mezcla: /\b(2 ?t|mezcla|dos tiempos)\b/, frenos: /\bfreno/, refrigerante: /\b(refrigera|anticongelante)/, limpia: /parabrisas/
+};
+const usos = (t: string) => Object.keys(USOS).filter((u) => USOS[u].test(normalizar(t))).join();
+
 /** ¿Es este artículo la pieza? La primera palabra clave debe coincidir y al menos la mitad del resto. */
 export function articuloCoincide(pieza: string, articulo: { nombre: string; referencia?: string | null }): boolean {
 	const p = palabras(pieza);
 	if (!p.length) return false;
-	const a = new Set(palabras(`${articulo.nombre} ${articulo.referencia ?? ''}`));
+	const suyas = palabras(`${articulo.nombre} ${articulo.referencia ?? ''}`);
+	const a = new Set(suyas);
 	if (!a.has(p[0])) return false;
+	// Un «filtro de aceite» lleva la palabra aceite, pero no es aceite
+	if (OTRA_COSA.has(suyas[0]) && !p.includes(suyas[0])) return false;
+	if (FLUIDOS.has(p[0]) && usos(pieza) !== usos(articulo.nombre)) return false;
 	return p.filter((w) => a.has(w)).length >= Math.ceil(p.length / 2);
 }
 

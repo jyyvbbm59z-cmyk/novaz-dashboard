@@ -8,7 +8,7 @@
 	import Buscador from '$comp/Buscador.svelte';
 	import Logo from '$comp/Logo.svelte';
 	import { configurarMomentos } from '$lib/momentos';
-	import { Boxes, BookOpenText, CalendarDays, CarFront, House, Plus, Search, Settings, ShoppingCart, Users, Warehouse, Wrench } from '@lucide/svelte';
+	import { Boxes, BookOpenText, ClipboardList, CalendarDays, CarFront, House, Map as MapIcon, Plus, Ruler, Search, Settings, ShieldCheck, ShoppingCart, Users, Warehouse, Wrench } from '@lucide/svelte';
 
 	let { data, children } = $props();
 	let buscando = $state(false);
@@ -69,9 +69,10 @@
 			titulo: 'Taller',
 			icono: Warehouse,
 			paginas: [
-				{ permiso: 'local', href: '/local', texto: 'El local', icono: Warehouse },
 				{ permiso: 'inventario', href: '/inventario', texto: 'Inventario', icono: Boxes },
-				{ permiso: 'inventario', href: '/compras', texto: 'Compras', icono: ShoppingCart }
+				{ permiso: 'inventario', href: '/faenas', texto: 'Faenas', icono: ClipboardList },
+				{ permiso: 'inventario', href: '/compras', texto: 'Compras', icono: ShoppingCart },
+				{ permiso: 'local', href: '/local', texto: 'El local', icono: Warehouse }
 			]
 		},
 		{
@@ -85,6 +86,17 @@
 	const puede = (p: Permiso) => data.permisos.includes(p);
 	const AREAS = $derived(TODAS.map((a) => ({ ...a, paginas: a.paginas.filter((p) => puede(p.permiso)) })).filter((a) => a.paginas.length));
 	const area = (titulo: string) => AREAS.find((a) => a.titulo === titulo);
+	// Sitios a los que se va directo desde el buscador (Ctrl K) aunque no tengan entrada propia en el menú
+	const ATAJOS: Pagina[] = [
+		{ permiso: 'vehiculos', href: '/agenda', texto: 'Agenda', icono: CalendarDays },
+		{ permiso: 'inventario', href: '/faenas?nueva', texto: 'Preparar una faena', icono: ClipboardList },
+		{ permiso: 'inventario', href: '/inventario/medidas', texto: 'Medidas y pares de apriete', icono: Ruler },
+		{ permiso: 'inventario', href: '/inventario/plano', texto: 'Plano del local', icono: MapIcon },
+		{ permiso: 'inventario', href: '/inventario/control', texto: 'Control del inventario', icono: ShieldCheck },
+		{ permiso: 'inventario', href: '/inventario/recuento', texto: 'Hacer recuento', icono: ShieldCheck },
+		{ permiso: 'dinero', href: '/facturas', texto: 'Facturas', icono: BookOpenText },
+		{ permiso: 'ajustes', href: '/ajustes', texto: 'Ajustes', icono: Settings }
+	];
 	const ajustesHref = $derived(puede('ajustes') ? '/ajustes' : '/perfil');
 
 	const ruta = $derived(page.url.pathname);
@@ -226,5 +238,5 @@
 </div>
 
 
-<Buscador bind:abierto={buscando} vehiculos={data.vehiculosMenu} />
+<Buscador bind:abierto={buscando} vehiculos={data.vehiculosMenu} paginas={[...AREAS.flatMap((a) => a.paginas), ...ATAJOS.filter((p) => puede(p.permiso))]} />
 <Avisos />

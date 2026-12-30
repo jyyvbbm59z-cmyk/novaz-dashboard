@@ -10,12 +10,15 @@
 	let {
 		mueble = null,
 		posicion = null,
+		planta = 0,
 		existentes,
 		alGuardar
 	}: {
 		mueble?: Mueble | null;
 		/** Donde se tocó el plano (para uno nuevo). */
 		posicion?: { x: number; y: number } | null;
+		/** En qué planta se pone uno nuevo (0 = planta baja, 1 = altillo). */
+		planta?: number;
 		existentes: { codigo: string }[];
 		alGuardar?: (id: number | null) => void;
 	} = $props();
@@ -61,6 +64,7 @@
 	use:enhance={enviar({ alTerminar: (d) => alGuardar?.(Number(d.muebleId) || null) })}
 	class="flex flex-col gap-4"
 >
+	{#if !mueble}<input type="hidden" name="planta" value={planta} />{/if}
 	{#if mueble}<input type="hidden" name="id" value={mueble.id} />{/if}
 	<input type="hidden" name="tipo" value={tipo} />
 	<input type="hidden" name="x" value={num(inicial('x'))} />

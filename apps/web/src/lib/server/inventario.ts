@@ -1,4 +1,4 @@
-import { enTandas, existencias, separarPrecio } from '@novaz/core';
+import { enTandas, existencias, limpiarMedidas, separarPrecio } from '@novaz/core';
 import * as s from '@novaz/core/schema';
 import { ESTADOS_HERRAMIENTA, TIPOS_ARTICULO, type EstadoHerramienta, type TipoArticulo } from '@novaz/core/schema';
 import { and, asc, eq, inArray } from 'drizzle-orm';
@@ -27,6 +27,14 @@ export async function cargarInventario(db: Locals['db']) {
 }
 export type ArticuloInventario = Awaited<ReturnType<typeof cargarInventario>>[number];
 
+function leerMedidas(json: string | null) {
+	try {
+		return limpiarMedidas(JSON.parse(json ?? '[]'));
+	} catch {
+		throw new ErrorFormulario('Las medidas no se entienden');
+	}
+}
+
 export async function guardarArticulo(locals: Locals, fd: FormData) {
 	const f = leer(fd);
 	const id = f.idOpcional('id');
@@ -49,6 +57,10 @@ export async function guardarArticulo(locals: Locals, fd: FormData) {
 		numeroSerie: f.texto('numeroSerie'),
 		vehiculoIds: f.lista('vehiculoIds').map(Number).filter(Number.isInteger),
 		notas: f.texto('notas'),
+		...(fd.has('medidas') ? { medidas: leerMedidas(f.texto('medidas')) } : {}),
+		...(fd.has('alias') ? { alias: f.texto('alias') } : {}),
+		...(fd.has('controlMeses') ? { controlMeses: Math.max(f.entero('controlMeses') ?? 0, 0) || null } : {}),
+		...(fd.has('caducidad') ? { caducidad: f.fecha('caducidad') } : {}),
 		...(fd.has('muebleId') || fd.has('zonaId') ? await sitioDeFormulario(locals.db, fd) : {})
 	};
 	if (id) {
@@ -111,8 +123,14 @@ export async function registrarStock(locals: Locals, fd: FormData, cantidadActua
 	return movimientoId;
 }
 
-/** Recuento: lo que está se marca comprobado hoy; lo que falta pasa a «perdida». */
-export async function guardarRecuento(locals: Locals, presentes: number[], faltan: number[]) {
+/** Recuento: lo que está se marca comprobado hoy; lo que falta pasa a «perdida»; lo que se cuenta queda con esa cantidad. */
+export async function guardarRecuento(locals: Locals, presentes: number[], faltan: number[], cantidades: { id: number; cantidad: number }[] = []) {
+	if (cantidades.length) {
+		const actual = existencias(await locals.db.select({ articuloId: s.stock.articuloId, cantidad: s.stock.cantidad }).from(s.stock));
+		const ajustes = cantidades.map((c) => ({ articuloId: c.id, cantidad: Math.round((c.cantidad - (actual.get(c.id) ?? 0)) * 1000) / 1000 })).filter((c) => c.cantidad);
+		for (let i = 0; i < ajustes.length; i += 15) await locals.db.insert(s.stock).values(ajustes.slice(i, i + 15).map((c) => ({ ...c, fecha: locals.hoy, motivo: 'ajuste' as const, notas: 'Recuento' })));
+		presentes = [...new Set([...presentes, ...cantidades.map((c) => c.id)])];
+	}
 	// Por tandas: D1 no admite más de 100 parámetros por consulta
 	await enTandas(presentes, async (p) => {
 		await locals.db.update(s.articulos).set({ ultimoRecuento: locals.hoy }).where(inArray(s.articulos.id, p));

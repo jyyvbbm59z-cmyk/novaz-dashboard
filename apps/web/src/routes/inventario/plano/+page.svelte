@@ -6,10 +6,10 @@
 	import Localizador from '$comp/Localizador.svelte';
 	import PlanoLocal from '$comp/PlanoLocal.svelte';
 	import { page } from '$app/state';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { accion, enviar } from '$lib/enviar';
-	import { buscarArticulos, MUEBLES, nombreDeNivel, pluralNivel } from '@novaz/core';
+	import { buscarInventario, MUEBLES, nombreDeNivel, plantaDe, PLANTAS, pluralNivel } from '@novaz/core';
 	import type { Mueble } from '@novaz/core/schema';
 	import { ArrowRight, Check, MapPin, Pencil, Printer, RotateCw, Search, Trash2 } from '@lucide/svelte';
 
@@ -46,8 +46,20 @@
 	const activos = $derived(data.articulos.filter((a) => a.estado !== 'baja'));
 	const sinUbicar = $derived(activos.filter((a) => !a.sitio.zonaId));
 
-	const resultados = $derived(busqueda.trim().length > 1 ? buscarArticulos(busqueda, activos, 12) : []);
+	const resultados = $derived(busqueda.trim().length > 1 ? buscarInventario(busqueda, activos, 12) : []);
 	const resaltados = $derived([...new Set(resultados.flatMap((a) => (a.muebleId ? [a.muebleId] : [])))]);
+	// Planta baja y altillo: se dibuja una; lo que se busca o se elige lleva a la suya
+	const plantas = $derived([...new Set(data.plano.zonas.map((z) => z.planta))].sort());
+	let planta = $state(0);
+	$effect(() => {
+		if (!resaltados.length) return;
+		const suyas = data.plano.muebles.filter((m) => resaltados.includes(m.id)).map((m) => plantaDe(m, data.plano.zonas));
+		if (suyas.length && !suyas.includes(untrack(() => planta))) planta = suyas[0];
+	});
+	function elegirZona(id: number) {
+		zonaSel = zonaSel === id ? null : id;
+		if (zonaSel) planta = data.plano.zonas.find((z) => z.id === id)?.planta ?? 0;
+	}
 	const zona = $derived(data.plano.zonas.find((z) => z.id === zonaSel) ?? null);
 
 	async function mover(id: number, x: number, y: number) {
@@ -91,12 +103,12 @@
 <svelte:head><title>Plano del local · {data.ajustes.nombreTaller}</title></svelte:head>
 
 <div class="mb-4 flex flex-wrap items-center gap-2">
-	<label class="relative min-w-48 flex-1">
+	<label class="relative min-w-40 flex-1">
 		<Search size={15} class="absolute top-1/2 left-3 -translate-y-1/2 text-texto-3" />
 		<input bind:value={busqueda} class="input h-10 pl-9" placeholder="¿Dónde está…? (dinamométrica, llave de 13, Motul…)" />
 	</label>
 	<button class="btn h-10 {editando ? 'border-acento bg-acento/10' : ''}" onclick={() => (editando = !editando)}>
-		{#if editando}<Check size={16} /> Hecho{:else}<Pencil size={16} /> <span class="hidden sm:inline">Editar plano</span><span class="sm:hidden">Editar</span>{/if}
+		{#if editando}<Check size={16} /> Hecho{:else}<Pencil size={16} /> <span class="max-sm:sr-only">Editar plano</span>{/if}
 	</button>
 	<a href="/inventario/etiquetas" class="btn btn-icono h-10 w-10 sm:w-auto sm:px-4" aria-label="Etiquetas"><Printer size={16} /> <span class="hidden sm:inline">Etiquetas</span></a>
 </div>
@@ -107,16 +119,24 @@
 		{#if localizado && !editando}
 			<Localizador {horizontal} articulo={localizado} zonas={data.plano.zonas} muebles={data.plano.muebles} {contenido} contenedores={contenedoresDe} {cuentaContenedor} alCerrar={() => (verId = null)} />
 		{:else}
+			{#if plantas.length > 1}
+				<div class="mb-2 grid max-w-xs grid-cols-2 gap-1 rounded-lg border border-borde bg-superficie-2 p-1">
+					{#each plantas as p (p)}
+						<button type="button" class="rounded-md py-1.5 text-sm font-semibold {planta === p ? 'bg-superficie-3 text-texto shadow-sm' : 'text-texto-3'}" aria-pressed={planta === p} onclick={() => ((planta = p), (zonaSel = null))}>{PLANTAS[p] ?? `Planta ${p}`}</button>
+					{/each}
+				</div>
+			{/if}
 			{#if editando}<p class="px-2 pt-1 pb-2 text-xs text-texto-2">Toca un hueco para poner un mueble ahí · arrástralos para moverlos · tócalos para editarlos</p>{/if}
 			<PlanoLocal
 				zonas={data.plano.zonas}
 				{muebles}
+				{planta}
 				{cuentas}
 				{resaltados}
 				zonaSeleccionada={zonaSel}
 				editable={editando}
 				alTocarMueble={tocarMueble}
-				alTocarZona={(id) => (zonaSel = zonaSel === id ? null : id)}
+				alTocarZona={elegirZona}
 				alTocarVacio={tocarVacio}
 				alMover={mover}
 				{horizontal}
@@ -196,7 +216,7 @@
 						{@const nM = data.plano.muebles.filter((m) => m.zonaId === z.id).length}
 						{@const nA = activos.filter((a) => a.sitio.zonaId === z.id).length}
 						<li>
-							<button class="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-superficie-2" onclick={() => (zonaSel = z.id)}>
+							<button class="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-superficie-2" onclick={() => elegirZona(z.id)}>
 								<span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white" style="background: {z.color}">{z.codigo}</span>
 								<span class="min-w-0 flex-1">
 									<span class="block truncate text-sm font-medium">{z.nombre}</span>
@@ -217,7 +237,7 @@
 
 <Hoja bind:abierta={hMueble} titulo={editado ? `${editado.codigo} · ${editado.nombre}` : 'Nuevo mueble'}>
 	{#key editado?.id ?? `${posicion?.x}-${posicion?.y}`}
-		<MuebleForm mueble={editado} {posicion} existentes={data.plano.muebles} alGuardar={() => (hMueble = false)} />
+		<MuebleForm mueble={editado} {posicion} {planta} existentes={data.plano.muebles} alGuardar={() => (hMueble = false)} />
 	{/key}
 	{#if editado}
 		{@const m = editado}

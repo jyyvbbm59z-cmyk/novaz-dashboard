@@ -27,3 +27,6 @@ export * from './altaRapida';
 export * from './permisos';
 export * from './libreta';
 export * from './ficha';
+export * from './medidas';
+export * from './faenas';
+export * from './control';

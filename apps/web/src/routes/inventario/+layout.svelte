@@ -1,18 +1,23 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import Pestanas from '$comp/Pestanas.svelte';
+	import { revisarInventario } from '@novaz/core';
 	let { data, children } = $props();
-	const herramientas = $derived(data.articulos.filter((a) => a.tipo === 'herramienta').length);
-	const reserva = $derived(data.articulos.filter((a) => a.tipo !== 'herramienta').length);
+	const ruta = $derived(page.url.pathname);
+	const de = (tipo: boolean) => data.articulos.filter((a) => (a.tipo === 'herramienta') === tipo).length;
+	const urgentes = $derived(revisarInventario(data.articulos, data.controles, data.hoy).urgentes);
+	// El recuento cuelga de Control y los muebles y etiquetas, del plano
 	const SECCIONES = $derived([
-		['/inventario', 'Herramientas', herramientas],
-		['/inventario/reserva', 'Recambios y consumibles', reserva],
-		['/inventario/plano', 'Plano del local', null],
-		['/inventario/recuento', 'Recuento', null]
-	] as const);
+		{ href: '/inventario', texto: 'Herramientas', cuenta: de(true), activa: ruta === '/inventario' },
+		{ href: '/inventario/reserva', texto: 'Recambios y consumibles', cuenta: de(false), activa: ruta === '/inventario/reserva' },
+		{ href: '/inventario/medidas', texto: 'Medidas', cuenta: null, activa: ruta === '/inventario/medidas' },
+		{ href: '/inventario/plano', texto: 'Plano', cuenta: null, activa: /^\/inventario\/(plano|mueble|etiquetas)/.test(ruta) },
+		{ href: '/inventario/control', texto: 'Control', cuenta: urgentes || null, activa: /^\/inventario\/(control|recuento)/.test(ruta) }
+	]);
 </script>
 
-<p class="etiqueta mb-1">Taller</p>
-<h1 class="titulo-pagina mb-5">Inventario</h1>
-<Pestanas fija pestanas={SECCIONES.map(([href, texto, cuenta]) => ({ href, texto, activa: page.url.pathname === href || (href === '/inventario/plano' && page.url.pathname.startsWith('/inventario/mueble')), cuenta }))} />
+<!-- En el móvil el nombre ya está en el selector de arriba: el título solo quitaría sitio -->
+<p class="etiqueta mb-1 hidden lg:block">Taller</p>
+<h1 class="titulo-pagina mb-5 max-lg:sr-only">Inventario</h1>
+<Pestanas fija pestanas={SECCIONES} />
 <div class="mt-6 min-h-[60dvh]">{@render children()}</div>

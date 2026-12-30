@@ -51,8 +51,13 @@ export const PLANO_LOCAL = {
 	],
 	/** En el tabique con limpieza, abajo (en Y); abre hacia dentro a izquierdas: bisagra en el extremo de abajo. */
 	puertaElectronica: { x: 3.82, desde: 13.3, hasta: 14.1 },
-	muro: 0.2
+	muro: 0.2,
+	/** El altillo (del visor 3D del taller): la plataforma sobre el lado derecho y la escalera de molinero, que arranca en limpieza. */
+	altillo: { x: 3.4, y: 0.2, ancho: 3.77, alto: 11.26 } as Rect,
+	escalera: { x: 4.08, y: 11.46, ancho: 0.74, alto: 1.1 } as Rect
 } as const;
+
+export const PLANTAS = ['Planta baja', 'Altillo'] as const;
 
 /** Lo que se ve del plano entero (con margen para cotas y la entrada). */
 export const VISTA_PLANO = { x: -0.45, y: -0.75, w: PLANO_LOCAL.ancho + 0.9, h: PLANO_LOCAL.cuarto.y + PLANO_LOCAL.cuarto.alto + 1.0 };
@@ -203,6 +208,9 @@ export function huella(m: { x: number; y: number; ancho: number; fondo: number; 
 	return { x: m.x, y: m.y, ancho: m.girado ? m.fondo : m.ancho, alto: m.girado ? m.ancho : m.fondo };
 }
 
+/** En qué planta está un mueble: la de su zona (0 = planta baja, 1 = altillo). */
+export const plantaDe = (m: { zonaId: number | null }, zonas: { id: number; planta: number }[]) => zonas.find((z) => z.id === m.zonaId)?.planta ?? 0;
+
 /** La zona en la que cae un punto (la más pequeña si se solapan). */
 export function zonaEnPunto<Z extends Rect & { id: number }>(x: number, y: number, zonas: Z[]): Z | null {
 	const dentro = zonas.filter((z) => x >= z.x && x <= z.x + z.ancho && y >= z.y && y <= z.y + z.alto);
@@ -313,9 +321,9 @@ export function frenteMueble(m: Rect, zona: Rect | null, otros: Rect[] = []): { 
 /**
  * Por dónde se llega desde la persiana, en tramos rectos por los pasillos y sin atravesar tabiques:
  * por la izquierda (bajando desde la entrada), por la derecha (cruzando por delante y bajando hasta la puerta del baño)
- * o hasta electrónica (por limpieza y su puerta).
+ * o hasta electrónica (por limpieza y su puerta). Al altillo, por la escalera del fondo.
  */
-export function caminoEnLocal(destino: Rect, opts: { mueble: boolean; zona?: Rect | null; otros?: Rect[] }): Pt[] {
+export function caminoEnLocal(destino: Rect, opts: { mueble: boolean; zona?: Rect | null; otros?: Rect[]; altillo?: boolean }): Pt[] {
 	const P = PLANO_LOCAL;
 	const ex = (P.entrada.desde + P.entrada.hasta) / 2;
 	const inicio = { x: ex, y: yFachada(ex) + 0.25 };
@@ -323,7 +331,17 @@ export function caminoEnLocal(destino: Rect, opts: { mueble: boolean; zona?: Rec
 	const derecha = (P.puertaFondo.desde + P.puertaFondo.hasta) / 2;
 	const c = { x: destino.x + destino.ancho / 2, y: destino.y + destino.alto / 2 };
 	let pts: Pt[];
-	if (c.y > P.fondo) pts = [inicio, { x: ex, y: cruce }, { x: derecha, y: cruce }, { x: derecha, y: c.y }];
+	if (opts.altillo) {
+		const e = P.escalera;
+		const ejeEscalera = e.x + e.ancho / 2;
+		const pie = e.y + e.alto + 0.3;
+		const f = opts.mueble ? frenteMueble(destino, P.altillo, opts.otros ?? []) : null;
+		const t = f?.llegada ?? c;
+		// Se rodea la escalera, se sube hacia la fachada y arriba se va por el pasillo hasta el mueble
+		const lado = Math.min(e.x + e.ancho + 0.45, P.ancho - 0.5);
+		pts = [inicio, { x: ex, y: cruce }, { x: lado, y: cruce }, { x: lado, y: pie }, { x: ejeEscalera, y: pie }, { x: ejeEscalera, y: e.y - 0.3 }, { x: ejeEscalera, y: t.y }, t];
+		if (f) pts.push(f.borde);
+	} else if (c.y > P.fondo) pts = [inicio, { x: ex, y: cruce }, { x: derecha, y: cruce }, { x: derecha, y: c.y }];
 	else {
 		const frente = opts.mueble ? frenteMueble(destino, opts.zona ?? null, opts.otros ?? []) : null;
 		const t = frente?.llegada ?? c;
@@ -335,7 +353,7 @@ export function caminoEnLocal(destino: Rect, opts: { mueble: boolean; zona?: Rec
 		else pts = [inicio, { x: ex, y: cruce }, { x: derecha, y: cruce }, { x: derecha, y: t.y }, t];
 	}
 	// Que la línea acabe tocando el mueble (no a un palmo)
-	if (opts.mueble && c.y <= P.fondo) {
+	if (opts.mueble && !opts.altillo && c.y <= P.fondo) {
 		const f = frenteMueble(destino, opts.zona ?? null, opts.otros ?? []);
 		pts.push(f.borde);
 	}
@@ -464,14 +482,14 @@ const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
 const VACIAS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'un', 'una', 'y', 'mi', 'para']);
 
 /** Artículos que encajan con lo que se busca («la dinamométrica», «llave de 13»), los mejores primero. */
-export function buscarArticulos<A extends { nombre: string; marca: string | null; categoria: string | null; referencia: string | null }>(texto: string, articulos: A[], max = 6): A[] {
+export function buscarArticulos<A extends { nombre: string; marca: string | null; categoria: string | null; referencia: string | null; alias?: string | null }>(texto: string, articulos: A[], max = 6): A[] {
 	const palabras = sinTildes(texto)
 		.split(/[^a-z0-9]+/)
 		.filter((w) => w.length > 1 && !VACIAS.has(w))
 		.map((w) => w.replace(/(es|s)$/, ''));
 	if (!palabras.length) return [];
 	const puntuados = articulos.map((a) => {
-		const nombre = sinTildes(a.nombre);
+		const nombre = sinTildes(`${a.nombre} ${a.alias ?? ''}`);
 		const resto = sinTildes(`${a.marca ?? ''} ${a.categoria ?? ''} ${a.referencia ?? ''}`);
 		let p = 0;
 		for (const w of palabras) p += nombre.includes(w) ? 2 : resto.includes(w) ? 1 : 0;

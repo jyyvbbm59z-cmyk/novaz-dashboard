@@ -5,8 +5,9 @@
 	import Galeria from '$comp/Galeria.svelte';
 	import SubirArchivos from '$comp/SubirArchivos.svelte';
 	import { accion, enviar } from '$lib/enviar';
-	import { euros, fechaLarga, type UbicacionDescrita } from '@novaz/core';
-	import type { Adjunto } from '@novaz/core/schema';
+	import { describirMedida, estadoControl, euros, fechaLarga, type UbicacionDescrita } from '@novaz/core';
+	import { page } from '$app/state';
+	import type { Adjunto, Control } from '@novaz/core/schema';
 	import { MapPin, Minus, Pencil, Plus, Scale, Trash2 } from '@lucide/svelte';
 	import type { ArticuloInventario } from '$lib/server/inventario';
 
@@ -40,6 +41,11 @@
 	let modo = $state<'compra' | 'uso' | 'ajuste' | null>(null);
 	const ESTADO: Record<string, string> = { ok: 'Bien', reparar: 'A reparar', prestada: 'Prestada', perdida: 'No la encuentro', baja: 'De baja' };
 	const MOTIVO: Record<string, string> = { alta: 'Alta', compra: 'Compra', uso: 'Uso', ajuste: 'Ajuste' };
+	// Comprobaciones y faena en la que está fuera: vienen con la carga del inventario
+	const controles = $derived(((page.data.controles ?? []) as Control[]).filter((c) => c.articuloId === articulo.id));
+	const control = $derived(estadoControl(articulo, controles, hoy));
+	const fuera = $derived((page.data.fuera as Record<number, { faenaId: number; titulo: string }> | undefined)?.[articulo.id] ?? null);
+	const CONTROL: Record<string, string> = { nunca: 'sin comprobar', no_apta: 'no apta', vencido: 'caducada', pronto: 'toca pronto', ok: 'al día' };
 	const herramienta = $derived(articulo.tipo === 'herramienta');
 	const n = (x: number) => x.toLocaleString('es-ES', { maximumFractionDigits: 3 });
 	async function borrar() {
@@ -65,9 +71,9 @@
 				{/if}
 				<p class="mt-1 flex flex-wrap gap-1.5">
 					{#if articulo.sitio?.muebleId}
-						<a href="/inventario/mueble/{articulo.sitio.muebleId}" class="chip max-w-full whitespace-normal hover:border-acento"><span class="font-mono font-bold">{articulo.sitio.codigo}</span> {articulo.sitio.texto}</a>
+						<a href="/inventario/mueble/{articulo.sitio.muebleId}" class="chip h-auto max-w-full py-1 whitespace-normal hover:border-acento"><span class="font-mono font-bold">{articulo.sitio.codigo}</span> {articulo.sitio.texto}</a>
 					{:else if articulo.sitio?.texto}
-						<span class="chip max-w-full whitespace-normal">📍 {articulo.sitio.codigo ? `${articulo.sitio.codigo} · ` : ''}{articulo.sitio.texto}</span>
+						<span class="chip h-auto max-w-full py-1 whitespace-normal">📍 {articulo.sitio.codigo ? `${articulo.sitio.codigo} · ` : ''}{articulo.sitio.texto}</span>
 					{:else if articulo.ubicacion}<span class="chip">📍 {articulo.ubicacion} <span class="text-texto-3">· sin ubicar en el plano</span></span>{/if}
 					{#if articulo.categoria}<span class="chip">{articulo.categoria}</span>{/if}
 					{#if herramienta}<span class="chip {articulo.estado === 'ok' ? 'nivel-ok' : articulo.estado === 'perdida' ? 'nivel-vencido' : 'nivel-urgente'}">{ESTADO[articulo.estado]}{articulo.prestadaA ? `: ${articulo.prestadaA}` : ''}</span>{/if}
@@ -78,6 +84,11 @@
 				{#if articulo.valorCent}<p class="text-xs text-texto-3">{euros(articulo.valorCent)} / {articulo.unidad}</p>{/if}
 			</div>
 		</div>
+
+		{#if fuera}<a href="/faenas/{fuera.faenaId}" class="rounded-lg border border-pronto/40 px-3 py-2.5 text-sm hover:bg-superficie-2">Ahora está fuera, en la faena <strong>{fuera.titulo}</strong></a>{/if}
+		{#if articulo.medidas.length}
+			<div class="flex flex-wrap gap-1.5">{#each articulo.medidas as m, i (i)}<span class="chip h-auto max-w-full py-1 text-xs whitespace-normal">{describirMedida(m)}</span>{/each}</div>
+		{/if}
 
 		<div>
 			{#if fotos.length}<Galeria adjuntos={fotos} accionBorrar="/inventario?/borrarAdjunto" columnas="grid-cols-4" />{/if}
@@ -117,6 +128,9 @@
 			{#if articulo.numeroSerie}<div><dt class="etiqueta">Nº de serie</dt><dd class="font-mono">{articulo.numeroSerie}</dd></div>{/if}
 			{#if articulo.fechaCompra}<div><dt class="etiqueta">Comprada</dt><dd>{fechaLarga(articulo.fechaCompra)}{articulo.proveedor ? ` · ${articulo.proveedor}` : ''}</dd></div>{/if}
 			{#if articulo.stockMinimo != null}<div><dt class="etiqueta">Mínimo</dt><dd>{n(articulo.stockMinimo)} {articulo.unidad}</dd></div>{/if}
+			{#if articulo.caducidad}<div><dt class="etiqueta">Caduca</dt><dd>{fechaLarga(articulo.caducidad)}</dd></div>{/if}
+			{#if control}<div><dt class="etiqueta">Comprobación</dt><dd class={control.nivel === 'ok' ? '' : control.nivel === 'pronto' ? 'nivel-pronto' : 'nivel-urgente'}><a href="/inventario/control" class="hover:underline">{CONTROL[control.nivel]}</a>{control.ultima ? ` · la última, el ${fechaLarga(control.ultima)}` : ''}</dd></div>{/if}
+			{#if articulo.alias}<div><dt class="etiqueta">También</dt><dd>{articulo.alias.replace(/;/g, ',')}</dd></div>{/if}
 			{#if articulo.ultimoRecuento}<div><dt class="etiqueta">Último recuento</dt><dd>{fechaLarga(articulo.ultimoRecuento)}</dd></div>{/if}
 		</dl>
 

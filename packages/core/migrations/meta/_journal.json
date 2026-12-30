@@ -379,6 +379,27 @@
       "when": 1792000085315,
       "tag": "0053_inventario_c1",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "6",
+      "when": 1798648807291,
+      "tag": "0054_inventario_pro",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "6",
+      "when": 1798648808329,
+      "tag": "0055_altillo_y_control",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "6",
+      "when": 1798649784176,
+      "tag": "0056_medidas_y_nombres",
+      "breakpoints": true
     }
   ]
 }

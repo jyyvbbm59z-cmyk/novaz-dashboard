@@ -136,6 +136,9 @@
 	.btn {
 		@apply inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-borde bg-superficie-2 px-4 text-sm font-medium whitespace-nowrap transition select-none;
 	}
+	.btn > svg {
+		@apply shrink-0;
+	}
 	.btn:hover {
 		@apply bg-superficie-3;
 	}
