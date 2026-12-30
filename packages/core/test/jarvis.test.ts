@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aplicarDictado, conA, elegirTrabajo, esEso, herramientasPermitidas, leerRespuesta, ordenDe, paraLeer, pideSitio, pideVarias, pregunta, vozCorta, mapaSitios, sinHtml, sinRespaldo, sitioHablado } from '../src/jarvis';
+import { aplicarDictado, bienEscrito, conA, elegirTrabajo, esEso, herramientasPermitidas, leerRespuesta, ordenDe, paraLeer, pideSitio, pideVarias, pregunta, vozCorta, mapaSitios, sinHtml, sinRespaldo, sitioHablado } from '../src/jarvis';
 import { fechaDicha, fechaHablada } from '../src/fechas';
 import { medidaPedida } from '../src/medidas';
 
@@ -49,6 +49,13 @@ describe('Jarvis', () => {
 		expect(paraLeer('Está en Z1·C3·1')).toBe('Está en C 3, 1');
 		expect(paraLeer('Son 89,00 € y **23 N·m**')).toBe('Son 89 euros y 23 newton metro');
 		expect(paraLeer('🛒 Marca 45.200 km')).toBe('Marca 45200 kilómetros');
+	});
+	it('roscas y aceites, dichos y escritos', () => {
+		expect(paraLeer('Tornillos M6x40 y tuercas M8')).toBe('Tornillos métrica 6 por 40 y tuercas métrica 8');
+		expect(paraLeer('Está en el equipo M3')).toBe('Está en el equipo M 3');
+		for (const x of ['Tornillos métrica 6 por 40', 'Tornillos de métrica 6 de 40 mm', 'Tornillos eme 6 por 40', 'Tornillos métrica 6, longitud 40', 'Tornillos M6 x 40', 'Tornillos métrica M6x40', 'Tornillos métrico 6x40', 'Tornillos de métrica seis por cuarenta']) expect(bienEscrito(x)).toBe('Tornillos M6x40');
+		for (const x of ['Aceite 10 uve doble 40', 'Aceite 10W-40', 'Aceite 10 40', 'Aceite diez uve doble cuarenta', 'Aceite diez doble uve cuarenta']) expect(bienEscrito(x)).toBe('Aceite 10W40');
+		for (const x of ['Cinta métrica de 5 metros', 'Cinta métrica 5 m', 'Llave dinamométrica 40', 'Tornillos M6 de 8,8', 'Aceite 5100 2 litros', 'Tacos del 6', 'WD-40', 'uvedoble de cuarenta', 'Tornillos M6 por 12 euros', 'dos métricas distintas']) expect(bienEscrito(x)).toBe(x);
 	});
 	it('varias cosas o una sola', () => {
 		expect(pideVarias('Se ha roto el espejo izquierdo de la Bandit')).toBe(false);

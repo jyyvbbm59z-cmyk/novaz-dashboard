@@ -12,7 +12,7 @@ export const POST = async ({ request, locals, platform }) => {
 	if (audio.byteLength > MAX_BYTES) error(413, 'Demasiado largo: dímelo en menos de un par de minutos');
 	// Frases como las que se dicen, no una lista: con una lista, el modelo se pone a recitarla cuando no entiende
 	const alias = (await vehiculosBot(locals)).slice(0, 8).map((v) => v.alias).join(', ');
-	const pista = `En el taller: ${alias}. ¿Dónde está la dinamométrica? Abro el cajón tres del C1. Tornillos del cinco y un vaso del trece. He comprado una batería DeWalt. Una brida, una lima, cinta aislante y Loctite. Vale, apúntalo. Ya está. Ordénalo. Deshazlo.`;
+	const pista = `En el taller: ${alias}. ¿Dónde está la dinamométrica? Abro el cajón tres del C1. Está en la balda dos del A1, o en la cesta uno del C3. Tornillos del cinco y un vaso del trece. He comprado una batería DeWalt. Una brida, una lima, cinta aislante y Loctite. Vale, apúntalo. Ya está. Ordénalo. Deshazlo.`;
 	try {
 		return json({ texto: await oir(audio, pista), donde: 'casa' });
 	} catch (e) {

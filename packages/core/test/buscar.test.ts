@@ -118,3 +118,15 @@ describe('Lo que se apunta', () => {
 		for (const x of ['No hay nada apuntado.', 'No lo tienes apuntado. Lo más parecido es una carraca.', 'Está en el C1, cajón 2.', 'De eso no hay ninguno apuntado.', 'No está apuntado qué medidas trae.']) expect(presumeDeApuntar(x), x).toBe(false);
 	});
 });
+
+describe('Roscas y viscosidades', () => {
+	const T = ['Tornillos M6x40', 'Tornillos M6x20', 'Tornillos M8x40', 'Aceite Motul 5100 10W40', 'Aceite Castrol 15W-40', 'Cinta métrica 5 m'].map((x) => a(x));
+	const hay = (q: string) => buscarPedido(q, T).hay.map((x) => x.articulo.nombre);
+	it('da igual cómo lo diga', () => {
+		for (const q of ['tornillos M6x40', 'tornillos de métrica 6 por 40', 'tornillos de métrica 6 de 40', 'tornillos métrica seis por cuarenta', 'tornillos eme seis por cuarenta', 'tornillos métrica 6 longitud 40']) expect(hay(q), q).toEqual(['Tornillos M6x40']);
+		expect(hay('tornillos de métrica 6')).toEqual(['Tornillos M6x40', 'Tornillos M6x20']);
+		for (const q of ['aceite 10W40', 'aceite 10W-40', 'aceite diez uve doble cuarenta', 'aceite diez cuarenta']) expect(hay(q), q).toEqual(['Aceite Motul 5100 10W40']);
+		expect(hay('aceite quince cuarenta')).toEqual(['Aceite Castrol 15W-40']);
+		expect(hay('la cinta métrica')).toEqual(['Cinta métrica 5 m']);
+	});
+});

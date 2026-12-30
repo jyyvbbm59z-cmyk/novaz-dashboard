@@ -1,5 +1,5 @@
 // Buscar en el inventario lo que alguien pide hablando: «la dinamométrica de media pulgada», «una broca del seis y medio», «el polímetro pequeño».
-import { claves, esEso } from './jarvis';
+import { bienEscrito, claves, esEso } from './jarvis';
 import type { TipoContenedor, TipoMueble } from './schema';
 import { leerDestino, MUEBLES, type DisposicionMueble } from './ubicaciones';
 import { elegirDinamometrica, herramientasPara, leerPar, leerValores, medidaPedida, SISTEMAS, textoMedida, type Medida, type SistemaMedida } from './medidas';
@@ -11,7 +11,7 @@ const DECENAS: Record<string, number> = { treinta: 30, cuarenta: 40, cincuenta: 
 
 /** Lo dicho de palabra, con cifras: «media pulgada» → 1/2", «seis y medio» → 6,5, «treinta y dos» → 32. */
 export function cifrar(texto: string): string {
-	return texto
+	const r = texto
 		.normalize('NFD')
 		.replace(/[̀-ͯ]/g, '')
 		.toLowerCase()
@@ -25,6 +25,7 @@ export function cifrar(texto: string): string {
 		.replace(/\b(?:un[oa]?|1)\s+y\s+medi[oa]\b/g, '1,5')
 		.replace(/\b(\d+)\s+y\s+medi[oa]\b/g, '$1,5')
 		.replace(/\b(\d+)\s+(?:coma|con)\s+(\d)\b/g, '$1,$2');
+	return bienEscrito(r).toLowerCase();
 }
 
 const CUADRADILLO = /\b(1\/4|3\/8|1\/2|3\/4)(?!\d)\s*(?:"|''|”|pulgadas?)?/;

@@ -1,9 +1,10 @@
 """La parte de Jarvis que vive en el servidor de casa: piensa con el modelo local, pasa la voz a texto y habla.
-No guarda nada ni ve la base de datos de la app. Usa la biblioteca estándar, faster-whisper y Piper."""
+No guarda nada ni ve la base de datos de la app. Usa la biblioteca estándar, faster-whisper y Supertonic."""
 import hmac
 import io
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -19,7 +20,8 @@ CLAVE = os.environ.get("JARVIS_CLAVE", "")
 VOZ_MODELO = os.environ.get("VOZ_MODELO", "base")
 VOZ_DIR = os.environ.get("VOZ_DIR", "/voz")
 VOZ_EN = os.environ.get("VOZ_EN", "cpu")  # cpu o cuda
-HABLA = os.environ.get("HABLA", "/voces/es_ES-davefx-medium.onnx")
+HABLA = os.environ.get("HABLA", "/voces")
+HABLA_VOZ = os.environ.get("HABLA_VOZ", "M1")  # M1…M5, F1…F5
 RITMO = float(os.environ.get("HABLA_RITMO", "1"))  # más de 1, más despacio
 HILOS = int(os.environ.get("VOZ_HILOS", "8"))
 ESPERA_MODELO = 8  # segundos que se espera si el modelo está con otra cosa (el becario)
@@ -44,10 +46,11 @@ def whisper():
 def voz():
     global _voz
     if _voz is None:
-        sys.path.append("/piper")  # detrás de lo que ya trae la imagen
-        from piper_tts import PiperVoice
+        sys.path.append(HABLA + "/lib")  # detrás de lo que ya trae la imagen
+        from supertonic import TTS
 
-        _voz = PiperVoice.load(HABLA)
+        v = TTS(model="supertonic-3", model_dir=HABLA + "/supertonic", auto_download=False, intra_op_num_threads=HILOS)
+        _voz = v, v.get_voice_style(HABLA_VOZ)
     return _voz
 
 
@@ -138,18 +141,115 @@ def oir(audio, pista):
         return " ".join(t.text.strip() for t in trozos if t.no_speech_prob < 0.7).strip()
 
 
+# La voz se come cifras («1350» sonaba a 1380) y códigos («M6x40»): le llegan ya en palabras
+UNOS = "cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve veinte veintiuno veintidós veintitrés veinticuatro veinticinco veintiséis veintisiete veintiocho veintinueve".split()
+DIECES = "x x x treinta cuarenta cincuenta sesenta setenta ochenta noventa".split()
+CIENTOS = "x ciento doscientos trescientos cuatrocientos quinientos seiscientos setecientos ochocientos novecientos".split()
+LETRAS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "a be ce de e efe ge hache i jota ca ele eme ene o pe cu erre ese te u uve uve_doble equis i_griega zeta".split()))
+PARTES = {"2": "medio", "4": "cuarto", "8": "octavo", "16": "dieciseisavo", "32": "treintaidosavo"}
+UNIDADES = {"mm": "milímetros", "cm": "centímetros", "ml": "mililitros", "kg": "kilos", "g": "gramos", "m": "metros", "W": "vatios"}
+
+# Marcas que lee a la inglesa y no se reconocen («Allen» sonaba a «hay en»), como se dicen aquí
+MARCAS = {"Allen": "Alen", "Bahco": "Baco", "Launch": "Lonch", "Stahlwille": "Estalvile", "Tipp-Ex": "Típex", "Wera": "Vera"}
+
+
+def cifra(n):
+    if n < 30:
+        return UNOS[n]
+    if n < 100:
+        return DIECES[n // 10] + (f" y {UNOS[n % 10]}" if n % 10 else "")
+    if n == 100:
+        return "cien"
+    if n < 1000:
+        return CIENTOS[n // 100] + (f" {cifra(n % 100)}" if n % 100 else "")
+    miles, resto = divmod(n, 1000)
+    return ("" if miles == 1 else ante(cifra(miles), False) + " ") + "mil" + (f" {cifra(resto)}" if resto else "")
+
+
+def ante(x, ella):
+    """El número delante de lo que cuenta: «un rollo», «veintiuna cajas», «doscientas unidades»."""
+    if ella:
+        return re.sub(r"cientos\b", "cientas", re.sub(r"quinientos\b", "quinientas", re.sub(r"uno$", "una", x)))
+    return re.sub(r"uno$", "un", re.sub(r"veintiuno$", "veintiún", x))
+
+
+def numero(m):
+    d, coma, sigue = m[1], m[2], m[3]
+    x = cifra(int(d)) if len(d) < 7 and (d == "0" or d[0] != "0") else " ".join(UNOS[int(c)] for c in d)
+    if coma:
+        return f"{x} coma {' '.join(UNOS[int(c)] for c in coma) if coma[0] == '0' else cifra(int(coma))}"
+    # «balda 1 derecha» es la uno; «1 caja», una
+    nombre = re.search(r"(\b[A-Z]|\b(?:balda|caj[óo]n|nivel|caja|cubo|altura|frase|n[úu]mero|del|al))\s$", m.string[: m.start()])
+    if sigue and not nombre:
+        return ante(x, bool(re.fullmatch(r"\w+as?|unidad(?:es)?|veces|llaves|bujías", sigue) and sigue not in ("días", "amperios")))
+    return x
+
+
+def deletrear(x):
+    return " ".join(LETRAS[c].replace("_", " ") for c in x)
+
+
+def fraccion(m):
+    a, b, pulgada = int(m[1]), PARTES.get(m[2]), bool(m[3])
+    if not b or a >= int(m[2]):
+        return f"{m[1]} {m[2]}" + (" pulgadas" if pulgada else "")  # el neumático 120/70
+    if a == 1:
+        return "media pulgada" if b == "medio" and pulgada else ("" if b == "medio" else "un ") + b + (" de pulgada" if pulgada else "")
+    return f"{cifra(a)} {b}s" + (" de pulgada" if pulgada else "")
+
+
+def en_palabras(x):
+    x = re.sub(r"\b(\d+) uds?\b", lambda m: m[1] + (" unidad" if m[1] == "1" else " unidades"), x)
+    x = re.sub(r"\b(" + "|".join(MARCAS) + r")\b", lambda m: MARCAS[m[1]], x)
+    x = re.sub(r"\bpzas?\b", "piezas", x).replace("Ø", "diámetro ")
+    # «4-5-6» es una lista; «10–340» y «H 2–H 6», de una a otra. Las referencias («J.209-50») no se tocan
+    x = re.sub(r"(?<![\w.-])\d+(?:[-–]\d+){2,}", lambda m: re.sub(r"[-–]", ", ", m[0]), x)
+    x = re.sub(r"(?<![\w.,-])(\d+(?:,\d+)?)\s?[-–]\s?(?=\d)", r"\1 a ", x)
+    x = re.sub(r"(?<=\d)[-–](?=[A-Z]{1,2} ?\d)", " a ", x)
+    x = re.sub(r"(?<=\d)-(?=\d)", ", ", x)
+    x = re.sub(r"(?<=\d) (?=\d)", ", ", x)  # «DCD778 18 voltios»: sin pausa suena a un solo número
+    x = re.sub(r"(?<![\d/])(\d{1,3})/(\d{1,3})(?![\d/])\s*(\"|”|''|pulgadas?)?", fraccion, x)
+    x = re.sub(r"(?<=\d)\s*(?:\"|”)", " pulgadas", x)
+    x = re.sub(r"(?<=\d)\s*[x×]\s*(?=\d)|\s*×\s*", " por ", x)
+    x = re.sub(r"(?<=\d)\s?(mm|cm|ml|kg|g|m|W)\b(?!\d)", lambda m: " " + UNIDADES[m[1]], x)
+    x = re.sub(r"(?<=\d)\s*%", " por ciento", x)
+    x = re.sub(r"(?<!equipo )\bM ?(?=\d)", "métrica ", x)  # M6x40: rosca de métrica 6 y 40 de largo. M1 también es un equipo
+    # Letras pegadas a cifras: HF138, 10W40, GSF600, WD-40. Las de los muebles («E 1») ya las dice bien
+    x = re.sub(r"(?<![A-Za-zÁ-ú])([A-Z]{1,4})[-.]?(?=\d)", lambda m: f" {deletrear(m[1])} ", x)
+    x = re.sub(r"(?<=\d)-?([A-Z]{1,4})(?![A-Za-zÁ-ú])", lambda m: f" {deletrear(m[1])} ", x)
+    x = re.sub(r"\b([A-Z]{2,4}|[BDF-HJ-NP-TV-Z]) (?=\d)", lambda m: f"{deletrear(m[1])} ", x)
+    # Siglas sin vocales: HSS, BGS, PZ. Las otras (VAG, DOT) se leen como palabra
+    x = re.sub(r"\b[B-DF-HJ-NP-TV-Z]{2,4}\b", lambda m: deletrear(m[0]), x)
+    x = re.sub(r"(\d+)(?:[,.](\d+))?(?=(?:\s([a-zá-úñ]{3,}))?)", numero, x)
+    return re.sub(r"\s+([.,;:?!])", r"\1", " ".join(x.split()))
+
+
 def hablar(texto):
-    texto = " ".join(texto.split())[:MAX_HABLA]
+    import numpy as np
+
+    texto = en_palabras(" ".join(texto.split())[:MAX_HABLA])
     if not texto:
         raise ValueError("nada que decir")
     with hablando:
-        v = voz()
-        from piper_tts import SynthesisConfig
-
-        b = io.BytesIO()
-        with wave.open(b, "wb") as w:
-            v.synthesize_wav(texto, w, syn_config=SynthesisConfig(length_scale=RITMO, sentence_silence=0.25))
-        return b.getvalue()
+        v, quien = voz()
+        # Un carácter que no conoce le hace callar entero
+        for c in v.model.text_processor.validate_text(texto)[1]:
+            texto = texto.replace(c, " ")
+        if not re.search(r"\w", texto):
+            raise ValueError("nada que decir")
+        onda = v.synthesize(texto, voice_style=quien, lang="es", total_steps=10, speed=1 / RITMO)[0].squeeze()
+    # Deja medio segundo de silencio a cada lado, y habla bajito
+    suena = np.flatnonzero(np.abs(onda) > 0.01)
+    if len(suena):
+        onda = onda[max(0, suena[0] - v.sample_rate // 20) : suena[-1] + v.sample_rate // 5]
+        onda = onda * min(0.95 / np.abs(onda).max(), 0.13 / np.sqrt(np.mean(onda**2)))
+    b = io.BytesIO()
+    with wave.open(b, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(v.sample_rate)
+        w.writeframes((onda * 32767).astype("<i2").tobytes())
+    return b.getvalue()
 
 
 def preparar():

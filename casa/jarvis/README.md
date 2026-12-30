@@ -7,22 +7,25 @@ La app (Cloudflare) pone los datos, los permisos y el «vale». Este servicio so
 | `POST /pensar` | Un paso de la conversación con el modelo del becario (herramientas estilo OpenAI) |
 | `POST /elegir` | Una respuesta con forma fija, sin razonar antes (dónde va algo, qué se ha dictado) |
 | `POST /oir` | Audio → texto con faster-whisper |
-| `POST /hablar` | Texto → audio (WAV) con Piper, voz «davefx» |
+| `POST /hablar` | Texto → audio (WAV) con Supertonic 3, voz «M1». Le pasa las cifras y los códigos ya en palabras |
 | `GET /salud` | Si está en marcha y si el modelo está ocupado |
 
 - El modelo atiende de uno en uno: si a los 8 s sigue ocupado (con el becario, si lo comparten), contesta 503 y la app pasa al modo sencillo.
 - Sin `JARVIS_CLAVE` solo atiende al propio servidor y rechaza lo que llegue por un túnel de Cloudflare. **Antes de abrirlo a internet hay que poner la clave** aquí (`.env`) y en la app.
 - `VOZ_MODELO`: el oído. Por defecto `/oido` (Whisper large-v3-turbo); `base` es el pequeño que trae Open WebUI, más rápido y mucho más sordo.
 - `VOZ_EN`: `cpu` o `cuda`. En la gráfica solo cabe si el modelo que piensa le deja unos 2 GB.
-- `HABLA_RITMO`: más de 1, habla más despacio.
+- `HABLA_VOZ` (`M1`…`M5` hombres, `F1`…`F5` mujeres) y `HABLA_RITMO` (más de 1, más despacio), en `docker-compose.yml`.
 - Si no hay voz en casa, la app habla con la del propio aparato.
 
 ## Instalar la voz y el oído
 
-En el servidor, con esta carpeta en `~/jarvis`: `./descargar.sh voz` y `./descargar.sh oido` (1,7 GB en total; comprueba la huella de cada archivo). Luego:
+En el servidor, con esta carpeta en `~/jarvis`: `./descargar.sh voz` y `./descargar.sh oido` (2 GB en total; comprueba la huella de cada archivo). Luego:
 
-    python3 -I -m zipfile -e piper/piper_tts-*.whl piper/lib
     docker compose up -d
+
+Lo que dice con cifras y códigos se comprueba con `python3 casa/jarvis/prueba_habla.py`.
+
+Para oírlo entero, la ida y vuelta: cada frase pasa a voz, la voz vuelve a texto y salen las diferencias, de más a menos. En el servidor: `python3 ida_y_vuelta.py frases.txt` (una por línea; 266 tardan 5 minutos). Lo que falle se arregla en `en_palabras` y `MARCAS`, en `servicio.py`.
 
 ## Qué modelo piensa
 

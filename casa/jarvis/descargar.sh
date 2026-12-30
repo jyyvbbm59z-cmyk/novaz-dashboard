@@ -9,14 +9,18 @@ baja() { # destino url [sha256]
   mv "$1.parte" "$1"; echo "ok $1"
 }
 cd ~/jarvis
-V=$HF/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium
+V=$HF/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323
 O=$HF/dropbox-dash/faster-whisper-large-v3-turbo/resolve/main
 case $1 in
 voz)
-  baja voz/es_ES-davefx-medium.onnx $V/es_ES-davefx-medium.onnx d2c9224e122321aac3c33343957fff4d0f465226cb74c66b0f520ca3f8c0dd07
-  baja voz/es_ES-davefx-medium.onnx.json $V/es_ES-davefx-medium.onnx.json
-  baja voz/MODEL_CARD $V/MODEL_CARD
-  baja piper/piper_tts-1.9.3-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_28_x86_64.whl https://files.pythonhosted.org/packages/52/a0/4c6cbb48f649325f6085671316030e9cf359f21a8d57956735169aa00bc8/piper_tts-1.9.3-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_28_x86_64.whl f84d62c0135feead44764c4c01c4c16c6808dff6494318f77002213ed72d6002;;
+  mkdir -p voz/supertonic/onnx voz/supertonic/voice_styles
+  baja voz/supertonic/onnx/duration_predictor.onnx $V/onnx/duration_predictor.onnx c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db
+  baja voz/supertonic/onnx/text_encoder.onnx $V/onnx/text_encoder.onnx c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff
+  baja voz/supertonic/onnx/vector_estimator.onnx $V/onnx/vector_estimator.onnx 883ac868ea0275ef0e991524dc64f16b3c0376efd7c320af6b53f5b780d7c61c
+  baja voz/supertonic/onnx/vocoder.onnx $V/onnx/vocoder.onnx 085de76dd8e8d5836d6ca66826601f615939218f90e519f70ee8a36ed2a4c4ba
+  for f in onnx/tts.json onnx/unicode_indexer.json voice_styles/{M,F}{1,2,3,4,5}.json LICENSE; do baja voz/supertonic/$f $V/$f; done
+  baja voz/supertonic-1.3.1-py3-none-any.whl https://files.pythonhosted.org/packages/8f/9f/d3c0367115b378d09a3866502609841c283fbd48c5b8f58902a03f81b752/supertonic-1.3.1-py3-none-any.whl 0079c9d4166008b8a6eeae95f20c092148786b7232192dd3dd9f358960c6c077
+  python3 -I -m zipfile -e voz/supertonic-1.3.1-py3-none-any.whl voz/lib;;
 oido)
   for f in config.json preprocessor_config.json tokenizer.json vocabulary.json; do baja oido/$f $O/$f; done
   baja oido/model.bin $O/model.bin e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da;;

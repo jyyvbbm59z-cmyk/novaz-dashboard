@@ -1,6 +1,7 @@
 // Jarvis por dentro: el modelo decide, la app mira los datos (con los permisos de quien habla) y lo que cambia algo se queda en propuesta.
 import {
 	aplicarDictado,
+	bienEscrito,
 	articuloExistente,
 	buscarPedido,
 	buscarVehiculo,
@@ -560,6 +561,7 @@ export interface Turno {
 }
 
 export async function conversar(locals: Locals, ai: Ai | undefined, dicho: string, historial: Turno[], pendientes: number[], emitir: (e: EventoJarvis) => void) {
+	dicho = bienEscrito(dicho); // «diez uve doble cuarenta» le sonaba a WD-40
 	const vehiculos = await vehiculosBot(locals);
 	const permitidas = herramientasPermitidas(locals.permisos);
 	const fin = (texto: string, cerebro: 'casa' | 'nube' | 'reglas' = 'casa', aviso?: string, voz = texto) => emitir({ t: 'fin', texto, voz: propuestas.length ? paraLeer(voz) : vozCorta(paraLeer(voz)), cerebro, ...(aviso ? { aviso } : {}) });

@@ -1,4 +1,4 @@
-# Jarvis en casa: pensar (con el modelo del becario), oír (Whisper) y hablar (Piper). Usa la imagen de Open WebUI que
+# Jarvis en casa: pensar (con el modelo del becario), oír (Whisper) y hablar (Supertonic). Usa la imagen de Open WebUI que
 # ya está en el servidor, que trae faster-whisper. La voz y el oído se bajan una vez con descargar.sh.
 name: jarvis
 
@@ -17,13 +17,14 @@ services:
       VOZ_MODELO: ${VOZ_MODELO:-/oido}
       VOZ_DIR: /voz
       VOZ_EN: ${VOZ_EN:-cpu}
+      HABLA_VOZ: ${HABLA_VOZ:-M1}
+      HABLA_RITMO: ${HABLA_RITMO:-1}
       HF_HUB_OFFLINE: "1"
       HOME: /tmp
     volumes:
       - ./servicio.py:/app/servicio.py:ro
       - ./oido:/oido:ro
       - ./voz:/voces:ro
-      - ./piper/lib:/piper:ro
       # Solo la carpeta del modelo de voz: los chats de Open WebUI no se ven desde aquí
       - type: volume
         source: webui

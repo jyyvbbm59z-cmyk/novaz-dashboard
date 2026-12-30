@@ -137,7 +137,7 @@ type Args = Record<string, unknown>;
 const texto = (v: unknown, max = 120) => (typeof v === 'string' && v.trim() && !/^(null|none|undefined|n\/a)$/i.test(v.trim()) ? v.trim().replace(/\s+/g, ' ').slice(0, max) : null);
 const mayus = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 /** «Rollos de cinta americana» es la misma cosa que «Cinta americana»: el rollo es la unidad. */
-const cosa = (x: string) => mayus(x.replace(/^(?:un[ao]?s?\s+)?(?:rollos?|unidades?|uds?|piezas?)\s+de\s+(?=\S{3})/i, ''));
+const cosa = (x: string) => mayus(bienEscrito(x.replace(/^(?:un[ao]?s?\s+)?(?:rollos?|unidades?|uds?|piezas?)\s+de\s+(?=\S{3})/i, '')));
 const si = (v: unknown) => v === true || v === 'true';
 const positivo = (v: unknown) => {
 	const x = numeroES(v);
@@ -319,6 +319,8 @@ export function paraLeer(x: string): string {
 	return x
 		.replace(/[*_`#]+/g, '')
 		.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '')
+		.replace(/(\d)\s*[–-]\s*(?=M\d)/g, '$1 a ')
+		.replace(/(?<!\bequipo )\bM(\d{1,2})(?:x(\d+(?:[.,]\d+)?))?(?![\w·])/g, (_, m: string, l?: string) => `métrica ${m}${l ? ` por ${l}` : ''}`)
 		.replace(/\b([A-Z]{1,2})(\d{1,2})(?:·(\d+))?(?:·([A-Z]))?(?![\w·])/g, (_, l: string, d: string, niv?: string, c?: string) => [`${l} ${d}`, niv, c].filter(Boolean).join(', '))
 		.replace(/\b[A-Z]{1,2}\d?·(?=[A-Z] \d)/g, '')
 		.replace(/(\d)\.(?=\d{3}\b)/g, '$1')
@@ -388,9 +390,28 @@ export function mapaSitios(muebles: MuebleJarvis[], articulos: { nombre: string;
 	});
 }
 
+const CIFRA: Record<string, number> = { cero: 0, tres: 3, cuatro: 4, cinco: 5, seis: 6, ocho: 8, diez: 10, doce: 12, catorce: 14, quince: 15, dieciseis: 16, dieciocho: 18, veinte: 20, veinticinco: 25, treinta: 30, 'treinta y cinco': 35, cuarenta: 40, 'cuarenta y cinco': 45, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100 };
+const DICHA = '\\d{1,3}|treinta y cinco|cuarenta y cinco|cero|tres|cuatro|cinco|seis|ocho|diez|doce|catorce|quince|diecis[eé]is|dieciocho|veinte|veinticinco|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien';
+const enCifra = (x: string) => String(CIFRA[x.toLowerCase().replace('é', 'e')] ?? x);
+const ROSCA_DICHA = new RegExp(`\\b(m[eé]tric[oa]s?|eme)(\\s+(?:del?\\s+)?)(${DICHA})\\b(?:(\\s+(?:por|de|longitud|largo)(?:\\s+de)?\\s+)(${DICHA})\\b(?!\\s*(?:euros?|unidades|c[eé]ntimos)))?`, 'gi');
+const ACEITE_DICHO = new RegExp(`\\b(${DICHA})\\s+(uve\\s*doble|doble\\s*uve|doble\\s*u|w)\\s+(${DICHA})\\b`, 'gi');
+/**
+ * Las medidas dichas, como se escriben: «métrica 6 por 40» es M6x40 (rosca y largo, en mm) y «10 uve doble 40», 10W40 (la viscosidad del aceite).
+ * La «cinta métrica de 5 metros» no es una rosca.
+ */
+export function bienEscrito(x: string): string {
+	const r = x
+		.replace(ROSCA_DICHA, (_, m: string, de: string, a: string, por?: string, b?: string) => `${m}${de}${enCifra(a)}${b ? por + enCifra(b) : ''}`)
+		.replace(ACEITE_DICHO, (_, a: string, w: string, b: string) => `${enCifra(a)} ${w} ${enCifra(b)}`)
+		.replace(/(?<!cintas? )(?:\bde\s+)?\b(?:m[eé]tric[oa]s?|eme)\s+(?:de\s+|del\s+)?m?(\d{1,2})(?![\d.,/]*\d)(?!\s*(?:m|metros?)\b)/gi, 'M$1')
+		.replace(/\bm\s?(\d{1,2})\s*(?:[x×]|por|de|,?\s*(?:(?:de|con|y)\s+)*(?:longitud|largo)(?:\s+de)?)\s*(\d{1,3})(?![.,]?\d)(?:\s*(?:mm|mil[ií]metros)\b)?(?!\s*(?:€|euros?|c[eé]ntimos|unidades|uds?\b))/gi, 'M$1x$2')
+		.replace(/\b(\d{1,2})\s*(?:uve\s*doble|doble\s*(?:uve|u|v))\s*(\d{2})\b/gi, '$1W$2')
+		.replace(/\b(\d{1,2})\s*w\s*-?\s*(\d{2})\b/gi, '$1W$2');
+	return /\baceites?\b/i.test(r) ? r.replace(/(?<![\d.,])(0|5|10|15|20)\s*-?\s*(20|30|40|50|60)(?![\d.,]*\d)(?!\s*(?:€|euros?|l\b|litros?|w))/gi, '$1W$2') : r;
+}
 const FUERA = new Set(['los', 'las', 'del', 'una', 'uno', 'unos', 'unas', 'para', 'con', 'por', 'algo', 'mas']);
 /** WD-40, 10W40 y DOT 4 son una sola palabra: partidos, el 40 casaría con una Torx del 40. */
-export const claves = (x: string) => (x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\ben t\b/g, 'formate').replace(/\ba\/c\b/g, 'aire acondicionado').replace(/\b(wd|dot|\d{1,2}\s*w)\s*-?\s*(\d+(?:[.,]\d)?)\b/g, (_, l: string, n: string) => `${l.replace(/\s/g, '')}${n}`).match(/wd\d+|dot\d+(?:[.,]\d)?|\d{1,2}w\d+|\d+\/\d+|\d+(?:[.,]\d+)?|[a-zñ]{3,}/g) ?? []).filter((w) => !FUERA.has(w)).map((w) => w.replace(/(es|s|e)$/, ''));
+export const claves = (x: string) => (bienEscrito(x).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\ben t\b/g, 'formate').replace(/\ba\/c\b/g, 'aire acondicionado').replace(/\b(wd|dot|\d{1,2}\s*w)\s*-?\s*(\d+(?:[.,]\d)?)\b/g, (_, l: string, n: string) => `${l.replace(/\s/g, '')}${n}`).match(/wd\d+|dot\d+(?:[.,]\d)?|\d{1,2}w\d+|\d+\/\d+|\d+(?:[.,]\d+)?|[a-zñ]{3,}/g) ?? []).filter((w) => !FUERA.has(w)).map((w) => w.replace(/(es|s|e)$/, ''));
 const ENVASE = new Set(['lata', 'bot', 'garrafa', 'paquet', 'rollo', 'juego', 'bolsa', 'botella', 'spray']);
 /** «¿Dónde guardo esto?»: quiere un sitio, no saber si lo hay. */
 export const pideSitio = (x: string) => /d[oó]nde\s+(?:(?:lo|la|los|las|se)\s+)?(?:guard|pong|met|dej[oa]\b|coloc|va\b|van\b)/i.test(x);
