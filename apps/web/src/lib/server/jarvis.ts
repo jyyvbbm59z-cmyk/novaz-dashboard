@@ -693,6 +693,12 @@ export async function conversar(locals: Locals, ai: Ai | undefined, dicho: strin
 							if ('error' in p) soloPropuestas = false;
 						} else {
 							r = (await (h.nombre === 'buscar_inventario' && pideSitio(dicho) ? mirar(locals, 'donde_guardar', { cosa: a.texto }, vehiculos, emitir) : mirar(locals, h.nombre, a, vehiculos, emitir, (texto, voz) => (lista = { texto, voz })))).slice(0, 5000);
+							// Si con las palabras del modelo no sale, con las suyas: «sacapines» no es «extractor de pines»
+							const suyo = h.nombre === 'buscar_inventario' && !r.startsWith('SÍ hay') && !pideSitio(dicho) ? ordenSencilla(dicho) : null;
+							if (suyo?.herramienta === 'buscar_inventario' && suyo.con.texto !== a.texto) {
+								const otra = await mirar(locals, 'buscar_inventario', suyo.con, vehiculos, emitir);
+								if (otra.startsWith('SÍ hay')) r = otra.slice(0, 5000);
+							}
 							soloPropuestas = false;
 							haMirado = true;
 						}
