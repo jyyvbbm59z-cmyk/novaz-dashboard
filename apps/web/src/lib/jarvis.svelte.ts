@@ -1,7 +1,7 @@
 // La conversación con Jarvis en este aparato: oye, pregunta al servidor, habla y espera el «vale».
 // Vive fuera de la página para que siga ahí al ir a mirar algo y volver.
 import { goto, invalidateAll } from '$app/navigation';
-import { esQueja, leerRespuesta } from '@novaz/core';
+import { esQueja, leerRespuesta, mejorVoz } from '@novaz/core';
 
 export interface PropuestaVista {
 	id: number;
@@ -410,7 +410,7 @@ class Jarvis {
 		const u = new SpeechSynthesisUtterance(voz);
 		u.voice = quien;
 		u.lang = quien.lang;
-		u.rate = 1.08;
+		u.rate = 1;
 		let vigia: ReturnType<typeof setTimeout>;
 		const una = () => {
 			clearTimeout(vigia);
@@ -439,8 +439,7 @@ class Jarvis {
 /** Una voz española del propio aparato. Las que hablan por internet mandan fuera lo que dicen: esas no. */
 function vozEspanola(): SpeechSynthesisVoice | null {
 	if (typeof speechSynthesis === 'undefined') return null;
-	const es = speechSynthesis.getVoices().filter((v) => v.localService && /^es\b/i.test(v.lang));
-	return es.find((v) => /^es[-_]ES/i.test(v.lang)) ?? es[0] ?? null;
+	return mejorVoz(speechSynthesis.getVoices());
 }
 const dichas = new Map<string, AudioBuffer>();
 let salida: AudioContext | null = null;

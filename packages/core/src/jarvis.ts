@@ -454,3 +454,15 @@ De lo que diga ahora saca SOLO lo nuevo o lo que corrige.
 - Si corrige una cantidad, repite el nombre TAL COMO está en la lista con la buena. Si dice que quites algo, accion «quitar» con ese nombre.
 - Fuera muletillas y comentarios («a ver», «esto no sé qué hace aquí»).
 - El micrófono oye mal a veces. Si una palabra NO existe en español, pon la herramienta o material de taller que suena casi igual: «guimas» son limas, «abridas» son bridas, «loptite» es Loctite. Si existe o es una marca, déjala como está.`;
+
+/**
+ * La mejor voz española que trae el aparato. Las que hablan por internet mandan fuera lo que dicen: esas no.
+ * eSpeak (la de Linux) suena a robot de los ochenta: mejor callado, que la respuesta está escrita.
+ */
+export function mejorVoz<V extends { name: string; voiceURI: string; lang: string; localService: boolean }>(voces: readonly V[]): V | null {
+	const nota = (v: V) => {
+		const n = `${v.name} ${v.voiceURI}`;
+		return (/^es[-_]ES/i.test(v.lang) ? 4 : 0) + (/enhanced|premium|mejorad|natural|neural|siri/i.test(n) ? 2 : 0) - (/compact|eloquence/i.test(n) ? 1 : 0);
+	};
+	return voces.filter((v) => v.localService && /^es\b/i.test(v.lang) && !/e-?speak/i.test(`${v.name} ${v.voiceURI}`)).sort((a, b) => nota(b) - nota(a))[0] ?? null;
+}

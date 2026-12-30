@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { mejorVoz } from '../src/jarvis';
 import { ordenSencilla } from '../src/sencillo';
 
 const v = (x: string) => {
@@ -62,5 +63,14 @@ describe('Las frases corrientes, sin IA', () => {
 	});
 	it('lo de los vehículos no es suyo', () => {
 		for (const x of ['La Bandit tiene 45300 km', 'He gastado 40 euros en gasolina', 'He repostado 40 litros, 60 euros', '¿Qué le toca al Ibiza?', 'Hay que comprar bujías', 'Se ha roto', '¿Qué aceite lleva la Bandit?', '¿Quién eres?', '¿Qué tengo que comprar?', 'Necesito purgar los frenos, ¿qué tengo?', 'Necesito purgar los frenos', '¿Qué tareas tengo?', '¿Qué averías hay?']) expect(v(x), x).toBeNull();
+	});
+});
+
+describe('La voz del aparato', () => {
+	const v = (name: string, lang: string, localService = true) => ({ name, voiceURI: name, lang, localService });
+	it('la buena de España, y nunca la de robot', () => {
+		expect(mejorVoz([v('Paulina', 'es-MX'), v('Mónica', 'es-ES'), v('Mónica (mejorada)', 'es-ES')])?.name).toBe('Mónica (mejorada)');
+		expect(mejorVoz([v('com.apple.voice.compact.es-ES.Monica', 'es-ES'), v('Jorge', 'es-ES')])?.name).toBe('Jorge');
+		expect(mejorVoz([v('Spanish (Spain) espeak-ng', 'es-ES'), v('Google español', 'es-ES', false)])).toBeNull();
 	});
 });

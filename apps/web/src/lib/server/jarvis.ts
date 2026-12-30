@@ -656,7 +656,7 @@ export async function conversar(locals: Locals, ai: Ai | undefined, dicho: strin
 				const inventado = sinRespaldo(texto, fuentes);
 				if (inventado.length) return fallar('inventado', 'Ese dato no lo tengo en la ficha técnica, y prefiero no decírtelo de memoria. Míralo en el manual y apúntalo en la ficha.', texto);
 				// Aquí no hay propuesta: si dice que lo ha apuntado, no es verdad
-				if (presumeDeApuntar(texto) && !pregunta(dicho) && !pasos.some((p) => / ya consta /.test(p.sale))) return fallar('sin_dato', 'Eso no sé apuntarlo todavía, así que no he cambiado nada. Lo dejo anotado para la próxima revisión.', texto);
+				if (presumeDeApuntar(texto) && !pregunta(dicho) && ordenSencilla(dicho)?.herramienta !== 'buscar_inventario' && !pasos.some((p) => / ya consta /.test(p.sale))) return fallar('sin_dato', 'Eso no sé apuntarlo todavía, así que no he cambiado nada. Lo dejo anotado para la próxima revisión.', texto);
 				if (pasos.some((p) => p.falta)) return fallar('sin_dato', texto);
 				return fin(texto);
 			}
@@ -692,13 +692,11 @@ export async function conversar(locals: Locals, ai: Ai | undefined, dicho: strin
 							r = 'error' in p ? p.error : `PROPUESTO, falta su visto bueno: ${p.propuesta.titulo}: ${p.propuesta.lineas.join('; ')}${!haMirado && pregunta(dicho) ? '. Además te preguntaba algo: míralo ahora y contéstalo' : ''}`;
 							if ('error' in p) soloPropuestas = false;
 						} else {
+							// Mandan sus palabras: el modelo las cambia («sacapines» → «extractor de pines») y entonces no sale lo suyo
+							const suyo = h.nombre === 'buscar_inventario' && !pideSitio(dicho) && !vistas.size ? ordenSencilla(dicho) : null;
+							const conSuyas = suyo?.herramienta === 'buscar_inventario' && suyo.con.texto !== a.texto ? await mirar(locals, 'buscar_inventario', suyo.con, vehiculos, () => {}) : '';
+							if (conSuyas.startsWith('SÍ hay')) a = suyo!.con;
 							r = (await (h.nombre === 'buscar_inventario' && pideSitio(dicho) ? mirar(locals, 'donde_guardar', { cosa: a.texto }, vehiculos, emitir) : mirar(locals, h.nombre, a, vehiculos, emitir, (texto, voz) => (lista = { texto, voz })))).slice(0, 5000);
-							// Si con las palabras del modelo no sale, con las suyas: «sacapines» no es «extractor de pines»
-							const suyo = h.nombre === 'buscar_inventario' && !r.startsWith('SÍ hay') && !pideSitio(dicho) ? ordenSencilla(dicho) : null;
-							if (suyo?.herramienta === 'buscar_inventario' && suyo.con.texto !== a.texto) {
-								const otra = await mirar(locals, 'buscar_inventario', suyo.con, vehiculos, emitir);
-								if (otra.startsWith('SÍ hay')) r = otra.slice(0, 5000);
-							}
 							soloPropuestas = false;
 							haMirado = true;
 						}

@@ -156,9 +156,13 @@ export function buscarPedido<A extends Buscable>(pedido: string, articulos: A[],
 	/** Si alguna es de verdad lo que pide, van todas; si ninguna lo es (solo lo llevan en el nombre), que se note. */
 	const poner = (texto: string, xs: A[]) => {
 		const [nucleo] = nucleos(texto);
+		const n = enNombre(texto);
 		const esa = (a: A) => !nucleo || claves(a.marca ?? '').includes(nucleo) || [a.nombre, ...(a.alias ?? '').split(';')].some((x) => loQueEs(x).includes(nucleo));
 		const orden = ordenar(texto, xs);
-		if (orden.some(esa)) r.hay = [...orden.filter(esa), ...orden.filter((a) => !esa(a))].map((articulo) => ({ articulo }));
+		// Es su apodo justo: se dice, o quien lo lea pensará que no viene a cuento («calas» → pastillas de reglaje)
+		const igual = (x: string) => claves(x).sort().join(' ');
+		const apodo = (a: A) => (n(a) ? undefined : (a.alias ?? '').split(';').find((x) => x.trim() && igual(x) === igual(texto))?.trim());
+		if (orden.some(esa)) r.hay = [...orden.filter(apodo), ...orden.filter((a) => esa(a) && !apodo(a)), ...orden.filter((a) => !esa(a) && !apodo(a))].map((articulo) => ({ articulo, ...(apodo(articulo) ? { nota: `aquí le llaman «${apodo(articulo)}»` } : {}) }));
 		else r.relacionado = orden.map((articulo) => ({ articulo }));
 		return xs.length > 0;
 	};

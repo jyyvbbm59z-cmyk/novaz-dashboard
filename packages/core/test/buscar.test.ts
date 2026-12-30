@@ -62,6 +62,10 @@ describe('Buscar hablando', () => {
 		expect(r('manómetros de A/C').hay).toEqual(['Juego de manómetros de aire acondicionado']);
 		expect(r('polímetro pequeño').hay).toHaveLength(2);
 	});
+	it('el apodo justo va primero y se dice', () => {
+		const inv = [a('Maletín de calado de distribución'), a('Kit de pastillas de reglaje', [], 'calas; shims')];
+		expect(buscarPedido('calas', inv).hay.map((x) => [x.articulo.nombre, x.nota])).toEqual([['Kit de pastillas de reglaje', 'aquí le llaman «calas»'], ['Maletín de calado de distribución', undefined]]);
+	});
 	it('sabe cuál es, o que hay que preguntar', () => {
 		expect(cualEs('cúter', I).map((x) => x.nombre)).toEqual(['Cúter de hoja ancha 18 mm']);
 		expect(cualEs('polímetro', I).map((x) => x.nombre)).toEqual(['Polímetro']);
