@@ -1,0 +1,59 @@
+# Cambios y versiones
+
+Qué ha cambiado en novaz, contado para quien lo usa. El detalle técnico está en el historial de git.
+
+- **Versión**: `mayor.menor.arreglo`. Sube la primera si cambia la forma de trabajar, la segunda con cada mejora y la tercera con cada arreglo.
+- Cada versión publicada lleva su etiqueta de git (`v1.2.0`). Volver a una anterior deshace el programa, **no los datos**: si entre medias hubo migraciones, hay que mirarlas antes.
+- Lo que aún no está en la web va en «Sin publicar». Al publicar, pasa a tener número y fecha.
+
+## Sin publicar
+
+- Nada por ahora.
+
+## Mejoras pendientes
+
+Están en [Issues](https://github.com/jyyvbbm59z-cmyk/novaz-dashboard/issues?q=is%3Aissue+label%3Amejora), una por mejora. Se cierran al publicar la versión que las trae.
+
+Lo que se corrige sale del uso: Jarvis guarda en `/jarvis/fallos` lo que no entiende y «Copiar para la revisión» lo deja listo.
+
+## 1.2.0 · 2026-12-30 · Jarvis
+
+- Asistente de voz: dónde está algo, dónde guardarlo, compras, cantidades, roturas, cambios de sitio e inventario de un cajón dictado. Consulta solo; para apuntar espera un «vale», y se puede deshacer.
+- Piensa, oye y habla con el servidor de casa. Si está apagado, las frases corrientes siguen funcionando.
+- Voz Supertonic (M1), con cifras, medidas y siglas bien dichas. Entiende «métrica 6 por 40» y «10W40».
+- «He comprado algo» en una sola pantalla: gasto, inventario y sitio.
+- El plano separa la planta baja y el altillo.
+- El buscador entiende medidas dichas de palabra, y ni él ni el bot dan por bueno lo que solo se parece.
+
+### De qué partimos
+
+Las piezas del servidor de casa con las que funciona esta versión. Si se cambia una, se anota aquí la nueva y la nota que saca.
+
+| Pieza | Versión |
+|---|---|
+| Modelo que piensa | `davidondrej/Qwen4-35B-A3B-Cloudroom-GGUF`, `Qwen4-35B-A3B-Cloudroom-2bit.gguf`, revisión `ba448e06` |
+| Huella del modelo (sha256) | `449ec8a484c5573258aa71ec69fca20014fba5a476280ae67444d3ec4860f8db` |
+| Programa del modelo | llama.cpp, build 13741 (`96585a55b`), contexto de 32.768 |
+| Imagen de llama.cpp | `ghcr.io/ggml-org/llama.cpp@sha256:10d74142ccd8580406e68b1da47d449abec619627e80fb1cce10fc75734fdc3a` |
+| Voz | Supertonic 3 (programa 1.3.1), voz M1, revisión `3cadd1ee` |
+| Oído | `dropbox-dash/faster-whisper-large-v3-turbo`, con faster-whisper 1.1.1 |
+| Huella del oído (sha256) | `e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da` |
+| Imagen del servicio | `ghcr.io/open-webui/open-webui@sha256:55ba0040a92008490f77375b5f317c037d55a892e8bd454bf4e994619c202504` |
+
+Nota de partida: **54 de 55** en `casa/jarvis/examen.py`, y 211 de 266 frases idénticas en `casa/jarvis/ida_y_vuelta.py`. Un modelo nuevo solo entra si iguala o mejora el examen.
+
+## 1.1.0 · 2026-12-30 · Inventario profesional
+
+- Medidas: qué herramienta cubre cada una, qué dinamométrica va para cada par y qué huecos tienen los juegos.
+- Faenas: qué sacar para un trabajo, en orden de recorrido, y qué no ha vuelto al cerrar.
+- Control: comprobaciones periódicas, caducidades, juegos incompletos y recuento.
+- El altillo, como segunda planta del plano.
+
+Migraciones 0054 a 0056.
+
+## 1.0.0 · 2026-10-14 · La base
+
+- Flota y restauraciones, revisiones, averías, fichas técnicas y manuales.
+- Dinero, facturas, tickets por foto y lista de la compra.
+- Inventario con plano del local, localizador y etiquetas QR.
+- Bot e informe diario por Telegram, y usuarios con permisos.
