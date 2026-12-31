@@ -2,10 +2,11 @@
 	// «¿Con qué aflojo un 17?»: qué herramienta cubre cada medida, dónde está, qué huecos hay y qué dinamométrica toca.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import BotonSitio from '$comp/BotonSitio.svelte';
 	import LocalizarHoja from '$comp/LocalizarHoja.svelte';
 	import { accion } from '$lib/enviar';
 	import { cobertura, CUADRADILLOS, describirMedida, elegirDinamometrica, herramientasPara, leerValores, ROSCAS, SISTEMAS, textoMedida, type SistemaMedida } from '@novaz/core';
-	import { MapPin, ShoppingCart } from '@lucide/svelte';
+	import { ShoppingCart } from '@lucide/svelte';
 
 	let { data } = $props();
 	// Llave y vaso van juntos: el tornillo es el mismo
@@ -80,17 +81,16 @@
 <svelte:head><title>Medidas · {data.ajustes.nombreTaller}</title></svelte:head>
 
 {#snippet fila(a: (typeof data.articulos)[number], detalle: string, aviso: string | null)}
-	<li>
-		<button class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-superficie-2" onclick={() => localizar(a.id)}>
+	<li class="flex items-center">
+		<button class="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-superficie-2" onclick={() => goto(`/inventario?ver=${a.id}`)}>
 			<span class="min-w-0 flex-1">
 				<span class="block text-sm font-medium">{a.nombre}</span>
 				<span class="block text-xs text-texto-3">{detalle}</span>
 				{#if aviso}<span class="block text-xs nivel-pronto">{aviso}</span>{/if}
 				{#if a.estado !== 'ok'}<span class="block text-xs nivel-urgente">{NO_OK[a.estado]}</span>{:else if data.fuera[a.id]}<span class="block text-xs nivel-pronto">fuera, en «{data.fuera[a.id].titulo}»</span>{/if}
 			</span>
-			{#if a.sitio.codigo}<span class="shrink-0 font-mono text-sm font-bold">{a.sitio.codigo}</span>{/if}
-			<MapPin size={15} class="shrink-0 text-texto-3" />
 		</button>
+		{#if a.sitio.codigo}<BotonSitio codigo={a.sitio.codigo} nombre={a.nombre} alPulsar={() => localizar(a.id)} />{/if}
 	</li>
 {/snippet}
 

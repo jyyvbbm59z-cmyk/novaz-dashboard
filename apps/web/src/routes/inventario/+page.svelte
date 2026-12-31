@@ -1,12 +1,13 @@
 <script lang="ts">
 	import ArticuloDetalle from '$comp/ArticuloDetalle.svelte';
+	import BotonSitio from '$comp/BotonSitio.svelte';
 	import LocalizarHoja from '$comp/LocalizarHoja.svelte';
 	import ArticuloForm from '$comp/ArticuloForm.svelte';
 	import Hoja from '$comp/Hoja.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { describirMedida, diasEntre, encaja, euros } from '@novaz/core';
-	import { Pencil, Plus, Search, Wrench } from '@lucide/svelte';
+	import { Plus, Search, Wrench } from '@lucide/svelte';
 
 	let { data } = $props();
 	const herramientas = $derived(data.articulos.filter((a) => a.tipo === 'herramienta'));
@@ -45,26 +46,23 @@
 	let hNueva = $state((() => page.url.searchParams.has('nueva'))());
 	let verId = $state<number | null>(null);
 	const viendo = $derived(data.articulos.find((a) => a.id === verId) ?? null);
-	// Tocar algo de la lista lo localiza en el plano; si aún no tiene sitio, se abre su ficha para ponérselo
+	// Tocar algo de la lista abre su ficha; tocar su ubicación lo localiza en el plano
 	let locId = $state<number | null>(null);
 	let hLoc = $state(false);
-	let editarAlAbrir = $state(false);
 	const localizado = $derived(data.articulos.find((a) => a.id === locId) ?? null);
 	function localizar(id: number) {
 		hVer = false;
 		locId = id;
 		hLoc = true;
 	}
-	function abrirFicha(id: number, editar = false) {
+	function abrirFicha(id: number) {
 		hLoc = false;
-		editarAlAbrir = editar;
 		verId = id;
 		hVer = true;
 	}
-	const tocar = (a: (typeof data.articulos)[number]) => (a.sitio.codigo ? localizar(a.id) : abrirFicha(a.id));
-	/** Intro con un solo resultado: localizarlo directamente (al soltar la tecla, para que no cierre la hoja que abre). */
+	/** Intro con un solo resultado: abrir su ficha directamente (al soltar la tecla, para que no cierre la hoja que abre). */
 	function intro(e: KeyboardEvent) {
-		if (e.key === 'Enter' && visibles.length === 1) tocar(visibles[0]);
+		if (e.key === 'Enter' && visibles.length === 1) abrirFicha(visibles[0].id);
 	}
 	let hVer = $state(false);
 	$effect(() => {
@@ -119,19 +117,18 @@
 				<ul class="tarjeta lista-filas">
 					{#each lista as a (a.id)}
 						<li class="flex items-center">
-							<button class="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left transition hover:bg-superficie-2 {a.estado === 'baja' ? 'opacity-50' : ''}" onclick={() => tocar(a)}>
+							<button class="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left transition hover:bg-superficie-2 {a.estado === 'baja' ? 'opacity-50' : ''}" onclick={() => abrirFicha(a.id)}>
 								<span class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-superficie-3">
 									{#if a.portada}<img src="/archivos/{a.portada}?mini" alt="" class="h-full w-full bg-foto object-cover" />{:else}<Wrench size={18} class="text-texto-3" />{/if}
 								</span>
 								<span class="min-w-0 flex-1">
-									<span class="block truncate text-sm font-medium">{a.nombre}{a.cantidad > 1 ? ` ×${a.cantidad}` : ''}</span>
+									<span class="line-clamp-2 text-sm leading-snug font-medium sm:line-clamp-1">{a.nombre}{a.cantidad > 1 ? ` ×${a.cantidad}` : ''}</span>
 									<span class="block truncate text-xs text-texto-3">{[a.marca, agrupar === 'ubicacion' ? a.categoria : a.sitio.texto, a.ubicacion && agrupar === 'ubicacion' ? a.ubicacion : null].filter(Boolean).join(' · ')}</span>
 								</span>
 								{#if data.fuera[a.id]}<span class="chip h-6 max-w-32 truncate text-[0.68rem] nivel-pronto" title="Fuera, en la faena «{data.fuera[a.id].titulo}»">En faena</span>{/if}
-								{#if a.sitio.codigo}<span class="shrink-0 font-mono text-xs font-semibold text-texto-2">{a.sitio.codigo}</span>{/if}
 								{#if a.estado !== 'ok'}<span class="chip h-6 text-[0.68rem]" style="color: {ESTADO[a.estado].c}"><span class="punto" style="background: {ESTADO[a.estado].c}"></span>{a.estado === 'prestada' && a.prestadaA ? a.prestadaA : ESTADO[a.estado].t}</span>{/if}
 							</button>
-							<button class="btn btn-fantasma btn-icono mr-1.5 h-9 w-9 shrink-0 text-texto-3" onclick={() => abrirFicha(a.id, true)} aria-label="Editar {a.nombre}"><Pencil size={15} /></button>
+							{#if a.sitio.codigo}<BotonSitio codigo={a.sitio.codigo} nombre={a.nombre} alPulsar={() => localizar(a.id)} />{/if}
 						</li>
 					{/each}
 				</ul>
@@ -145,7 +142,7 @@
 </Hoja>
 <Hoja bind:abierta={hVer} titulo={viendo?.nombre ?? ''}>
 	{#if viendo}
-		{#key `${viendo.id}-${editarAlAbrir}`}<ArticuloDetalle articulo={viendo} fotos={data.fotosInv[viendo.id] ?? []} historial={data.historial[viendo.id] ?? []} categorias={data.categoriasInv} ubicaciones={data.ubicaciones} vehiculos={data.vehiculosMenu} hoy={data.hoy} editar={editarAlAbrir} alLocalizar={() => localizar(viendo.id)} alCerrar={() => (hVer = false)} />{/key}
+		{#key viendo.id}<ArticuloDetalle articulo={viendo} fotos={data.fotosInv[viendo.id] ?? []} historial={data.historial[viendo.id] ?? []} categorias={data.categoriasInv} ubicaciones={data.ubicaciones} vehiculos={data.vehiculosMenu} hoy={data.hoy} alLocalizar={() => localizar(viendo.id)} alCerrar={() => (hVer = false)} />{/key}
 	{/if}
 </Hoja>
 <LocalizarHoja bind:abierta={hLoc} articulo={localizado} articulos={data.articulos} plano={data.plano} alVerFicha={(id) => abrirFicha(id)} />

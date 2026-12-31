@@ -26,7 +26,7 @@ async function delTaller(locals: App.Locals, q: string) {
 			.map(({ m, codigo }) => ({ grupo: 'Muebles', titulo: m.nombre, sub: codigo, href: `/inventario/mueble/${m.id}` })),
 		...buscarInventario(q, articulos, 8).map((a) => {
 			const sitio = describirUbicacion(a, plano.zonas, plano.muebles, plano.contenedores);
-			return { grupo: 'Inventario', titulo: a.nombre, sub: sitio.codigo ?? 'sin sitio', href: sitio.codigo ? `/inventario/plano?ver=${a.id}` : `/inventario?ver=${a.id}` };
+			return { grupo: 'Inventario', titulo: a.nombre, sub: sitio.codigo ?? 'sin sitio', href: `/inventario?ver=${a.id}` };
 		}),
 		...soloVisibles(locals.yo, faenas, (f) => f.vehiculoId).map((f) => ({ grupo: 'Faenas', titulo: f.titulo, sub: f.cerrada ? 'terminada' : 'abierta', href: `/faenas/${f.id}` }))
 	];

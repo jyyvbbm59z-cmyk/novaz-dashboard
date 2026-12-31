@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Tocar algo del inventario: hoja con la animación que lo localiza en el plano (zona → mueble → balda → caja).
+	// Tocar la ubicación de algo del inventario: hoja con la animación que lo localiza en el plano (zona → mueble → balda → caja).
 	// Al cerrarla se vuelve a la lista tal cual; «Ver ficha» abre su detalle.
 	import Hoja from '$comp/Hoja.svelte';
 	import Localizador from '$comp/Localizador.svelte';

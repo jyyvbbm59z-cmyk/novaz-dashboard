@@ -19,7 +19,6 @@
 		ubicaciones = [],
 		vehiculos = [],
 		hoy,
-		editar = false,
 		alLocalizar,
 		alCerrar
 	}: {
@@ -30,14 +29,12 @@
 		ubicaciones?: string[];
 		vehiculos?: { id: number; alias: string }[];
 		hoy: string;
-		/** Abrir directamente en edición (el lápiz de la lista). */
-		editar?: boolean;
 		/** Verlo en el plano (si está colocado). */
 		alLocalizar?: () => void;
 		alCerrar?: () => void;
 	} = $props();
 
-	let editando = $state((() => editar)());
+	let editando = $state(false);
 	let modo = $state<'compra' | 'uso' | 'ajuste' | null>(null);
 	const ESTADO: Record<string, string> = { ok: 'Bien', reparar: 'A reparar', prestada: 'Prestada', perdida: 'No la encuentro', baja: 'De baja' };
 	const MOTIVO: Record<string, string> = { alta: 'Alta', compra: 'Compra', uso: 'Uso', ajuste: 'Ajuste' };

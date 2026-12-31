@@ -8,7 +8,8 @@ Qué ha cambiado en novaz, contado para quien lo usa. El detalle técnico está 
 
 ## Sin publicar
 
-- Nada por ahora.
+- Al pulsar algo del inventario se abre su ficha. La ruta para encontrarlo sale solo al pulsar su ubicación. Vale para Herramientas, Recambios y consumibles, Medidas y el buscador.
+- El lápiz de editar sale de las listas del inventario: está dentro de la ficha, y así los nombres se leen mejor en el móvil.
 
 ## Mejoras pendientes
 
