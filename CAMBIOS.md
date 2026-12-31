@@ -8,17 +8,21 @@ Qué ha cambiado en novaz, contado para quien lo usa. El detalle técnico está 
 
 ## Sin publicar
 
-- **El taller en 3D**: «¿Dónde está?» vuela por el taller desde la puerta hasta el mueble por el camino que harías andando, abre el cajón o las puertas y saca la foto de lo que buscas, con lo que tiene alrededor. Se toca para saltar y luego se puede girar y acercar. Con «Plano» se vuelve al dibujo de siempre, y se recuerda.
-- **Plano**: se ve y se gira en 3D, entero o por plantas. Tocar un mueble lo abre, y al buscar se iluminan los muebles donde está.
-- **Faenas**: «Recorrido» a pantalla completa. Lleva de una cosa a la siguiente andando lo menos posible y se marca con «Ya lo tengo». También sirve para devolver.
-- **El plano es el del taller real**: medidas, fachada, pilares, altillo, escalera y muebles corregidos. Las rutas rodean los muebles y los carros pueden estar en diagonal.
-- La zona EL pasa a ser AM (Almacén y soldadura): las etiquetas de esa zona hay que repetirlas.
+- Nada por ahora.
 
 ## Mejoras pendientes
 
 Están en [Issues](https://github.com/jyyvbbm59z-cmyk/novaz-dashboard/issues?q=is%3Aissue+label%3Amejora), una por mejora. Se cierran al publicar la versión que las trae.
 
 Lo que se corrige sale del uso: Jarvis guarda en `/jarvis/fallos` lo que no entiende y «Copiar para la revisión» lo deja listo.
+
+## 1.4.0 · 2026-12-31 · El taller en 3D
+
+- **El taller en 3D**: «¿Dónde está?» vuela por el taller desde la puerta hasta el mueble por el camino que harías andando, abre el cajón o las puertas y saca la foto de lo que buscas, con lo que tiene alrededor. Se toca para saltar y luego se puede girar y acercar. Con «Plano» se vuelve al dibujo de siempre, y se recuerda.
+- **Plano**: se ve y se gira en 3D, entero o por plantas. Tocar un mueble lo abre, y al buscar se iluminan los muebles donde está.
+- **Faenas**: «Recorrido» a pantalla completa. Lleva de una cosa a la siguiente andando lo menos posible y se marca con «Ya lo tengo». También sirve para devolver.
+- **El plano es el del taller real**: medidas, fachada, pilares, altillo, escalera y muebles corregidos. Las rutas rodean los muebles y los carros pueden estar en diagonal.
+- La zona EL pasa a ser AM (Almacén y soldadura): las etiquetas de esa zona hay que repetirlas.
 
 ## 1.3.0 · 2026-12-31 · Ficha a la primera
 
