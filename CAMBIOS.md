@@ -8,15 +8,19 @@ Qué ha cambiado en novaz, contado para quien lo usa. El detalle técnico está 
 
 ## Sin publicar
 
-- **El taller en 3D, realista**: hormigón pulido que refleja, madera con veta, chapa pintada y aluminio. La luz está calculada, con sombras suaves y de contacto.
-- Las herramientas salen recortadas, tumbadas en su cajón o de pie en su balda, sin tarjetas blancas. La que buscas deja su hueco encendido y flota delante.
-- Lo que tapa el mueble al que vas se aparta y lo demás baja la luz, en vez de volverse todo de cristal.
+- Nada por ahora.
 
 ## Mejoras pendientes
 
 Están en [Issues](https://github.com/jyyvbbm59z-cmyk/novaz-dashboard/issues?q=is%3Aissue+label%3Amejora), una por mejora. Se cierran al publicar la versión que las trae.
 
 Lo que se corrige sale del uso: Jarvis guarda en `/jarvis/fallos` lo que no entiende y «Copiar para la revisión» lo deja listo.
+
+## 1.5.0 · 2026-12-31 · El taller, realista
+
+- **El taller en 3D, realista**: hormigón pulido que refleja, madera con veta, chapa pintada y aluminio. La luz está calculada, con sombras suaves y de contacto.
+- Las herramientas salen recortadas, tumbadas en su cajón o de pie en su balda, sin tarjetas blancas. La que buscas deja su hueco encendido y flota delante.
+- Lo que tapa el mueble al que vas se aparta y lo demás baja la luz, en vez de volverse todo de cristal.
 
 ## 1.4.0 · 2026-12-31 · El taller en 3D
 
