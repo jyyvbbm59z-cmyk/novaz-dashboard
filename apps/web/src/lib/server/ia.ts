@@ -1,5 +1,5 @@
 // Workers AI: leer tickets, entender mensajes del bot y transcribir notas de voz.
-import { ESQUEMA_BALDA, ESQUEMA_INTENCION, ESQUEMA_TICKET, normalizarObjetos, PROMPT_BALDA, type ObjetoDetectado, extraerJson, normalizarIntencion, normalizarTicket, PROMPT_TICKET, promptInterprete, type Intencion, type TicketLeido, type VehiculoBot } from '@novaz/core';
+import { ESQUEMA_BALDA, ESQUEMA_COMPRAS, normalizarCompras, promptCompras, trocearTexto, unirCompras, type CompraLeida, ESQUEMA_INTENCION, ESQUEMA_TICKET, normalizarObjetos, PROMPT_BALDA, type ObjetoDetectado, extraerJson, normalizarIntencion, normalizarTicket, PROMPT_TICKET, promptInterprete, type Intencion, type TicketLeido, type VehiculoBot } from '@novaz/core';
 
 /** Modelo multimodal (visión + texto) con salida JSON. */
 const MODELO = '@cf/meta/llama-4-scout-17b-16e-instruct';
@@ -32,6 +32,33 @@ export async function leerTicket(ai: Ai, imagen: { mime: string; bytes: ArrayBuf
 		temperature: 0
 	});
 	return normalizarTicket(r?.response, hoy);
+}
+
+/** Fotos, capturas o páginas de un mismo documento, o su texto → todas las compras que trae (un historial trae muchas). */
+export async function leerCompras(ai: Ai, doc: { imagenes?: { mime: string; bytes: ArrayBuffer }[]; texto?: string }, categorias: string[], hoy: string): Promise<CompraLeida[]> {
+	const leer = async (contenido: unknown) => {
+		const r = await correr(ai, MODELO, {
+			messages: [
+				{ role: 'system', content: promptCompras(categorias, hoy) },
+				{ role: 'user', content: contenido }
+			],
+			response_format: { type: 'json_schema', json_schema: ESQUEMA_COMPRAS },
+			max_tokens: 6000,
+			temperature: 0
+		});
+		// Cortado o sin JSON no es lo mismo que «no hay compras»: que se sepa
+		if (!extraerJson(r?.response)) throw new Error('respuesta sin JSON (¿cortada?)');
+		return normalizarCompras(r?.response, hoy, categorias);
+	};
+	const partes: unknown[] = doc.texto
+		? trocearTexto(doc.texto).map((t) => `Saca las compras de este documento y devuelve el JSON.\n\n<documento>\n${t}\n</documento>`)
+		: [
+				[
+					{ type: 'text', text: 'Saca las compras de este documento y devuelve el JSON.' },
+					...(doc.imagenes ?? []).map((i) => ({ type: 'image_url', image_url: { url: `data:${i.mime};base64,${base64(i.bytes)}` } }))
+				]
+			];
+	return unirCompras((await Promise.all(partes.map(leer))).flat());
 }
 
 /** Lo que quiere decir un mensaje del bot, según la IA. */

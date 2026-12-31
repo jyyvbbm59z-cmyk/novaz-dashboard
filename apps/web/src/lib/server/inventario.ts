@@ -140,6 +140,8 @@ interface CosaComprada {
 	articuloId: number | null;
 	/** Falso: solo cuenta para el gasto. */
 	guardar: boolean;
+	/** Con `articuloId`: es la misma que ya está, no otra más. Se le pone el precio y no suma. */
+	yaContada: boolean;
 	sitio: { muebleId: number | null; nivel: number | null; zonaId: number | null; contenedorId: number | null } | null;
 }
 
@@ -168,6 +170,7 @@ function leerCosas(json: string | null): CosaComprada[] {
 			categoria: cadena(o.categoria, 60),
 			articuloId: entero(o.articuloId),
 			guardar: o.guardar !== false,
+			yaContada: o.yaContada === true,
 			sitio: st ? { muebleId: entero(st.muebleId), nivel: entero(st.nivel), zonaId: entero(st.zonaId), contenedorId: entero(st.contenedorId) } : null
 		};
 	});
@@ -176,11 +179,12 @@ function leerCosas(json: string | null): CosaComprada[] {
 /**
  * «He comprado algo», de una vez: un solo gasto por el total y cada cosa al inventario en su sitio (o sumada a la que ya había).
  * Sin importe (o sin permiso de «Dinero») solo se apunta el inventario.
+ * `gastoId`: el gasto ya estaba apuntado, no se crea otro. `soloGasto`: nada va al inventario.
  */
-export async function registrarCompra(locals: Locals, fd: FormData) {
+export async function registrarCompra(locals: Locals, fd: FormData, { gastoId = null, soloGasto = false }: { gastoId?: number | null; soloGasto?: boolean } = {}) {
 	const { db } = locals;
 	const f = leer(fd);
-	const cosas = leerCosas(f.texto('cosas'));
+	const cosas = leerCosas(f.texto('cosas')).map((c) => (soloGasto ? { ...c, guardar: false } : c));
 	if (!cosas.length) throw new ErrorFormulario('Falta decir qué has comprado');
 	const fecha = f.fecha('fecha') ?? locals.hoy;
 	const proveedor = f.texto('proveedor');
@@ -198,24 +202,27 @@ export async function registrarCompra(locals: Locals, fd: FormData) {
 	}
 
 	const total = f.euros('total') ?? cosas.reduce((t, c) => t + (c.importeCent ?? 0), 0);
-	let movimientoId: number | null = null;
-	if (dinero && total > 0) {
-		const cat = await categoriaDeTipo(db, tipoPrincipal(preparadas.map((c) => ({ tipo: c.a?.tipo ?? c.tipo, importeCent: c.importeCent }))));
+	let movimientoId = gastoId;
+	if (movimientoId == null && dinero && total > 0) {
+		const elegida = f.idOpcional('categoriaId');
+		const cat = elegida ? { id: elegida } : await categoriaDeTipo(db, tipoPrincipal(preparadas.map((c) => ({ tipo: c.a?.tipo ?? c.tipo, importeCent: c.importeCent }))));
 		const datos = new FormData();
 		datos.set('tipo', 'gasto');
 		datos.set('importe', (total / 100).toFixed(2).replace('.', ','));
 		datos.set('fecha', fecha);
-		datos.set('concepto', conceptoCompra(cosas));
+		datos.set('concepto', f.texto('concepto') ?? conceptoCompra(cosas));
 		if (cat) datos.set('categoriaId', String(cat.id));
 		for (const [k, v] of [['proveedor', proveedor], ['pago', f.texto('pago')], ['notas', f.texto('notas')], ['ivaPct', f.texto('ivaPct')]]) if (k && v) datos.set(k, v);
 		movimientoId = await guardarMovimiento(locals, datos, { vehiculoId });
 	}
 
 	const guardadas: number[] = [];
-	const hecho: s.HechoBot[] = movimientoId ? [{ t: 'movimiento', id: movimientoId }] : [];
+	const hecho: s.HechoBot[] = movimientoId && !gastoId ? [{ t: 'movimiento', id: movimientoId }] : [];
 	for (const c of preparadas) {
 		if (!c.guardar) continue;
-		const precio = dinero && c.importeCent ? { valorCent: Math.round(c.importeCent / c.cantidad), fechaCompra: fecha, ...(proveedor ? { proveedor } : {}) } : {};
+		// Un ticket antiguo no pisa el precio de una compra posterior
+		const masNuevo = c.a?.valorCent != null && c.a.fechaCompra != null && c.a.fechaCompra > fecha;
+		const precio = dinero && c.importeCent && !masNuevo ? { valorCent: Math.round(c.importeCent / c.cantidad), fechaCompra: fecha, ...(proveedor ? { proveedor } : {}) } : {};
 		let id: number;
 		let antes: Record<string, unknown> | undefined;
 		if (c.a) {
@@ -242,6 +249,10 @@ export async function registrarCompra(locals: Locals, fd: FormData) {
 				})
 				.returning({ id: s.articulos.id });
 			id = n.id;
+		}
+		if (c.a && c.yaContada) {
+			guardadas.push(id);
+			continue;
 		}
 		const [st] = await db.insert(s.stock).values({ articuloId: id, fecha, cantidad: c.cantidad, motivo: 'compra', movimientoId }).returning({ id: s.stock.id });
 		hecho.push(antes ? { t: 'stock', id: st.id, antes } : { t: 'articulo', id });

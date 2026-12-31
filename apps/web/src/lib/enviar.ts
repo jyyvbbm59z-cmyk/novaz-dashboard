@@ -37,8 +37,8 @@ export function enviar(opts: { alTerminar?: (datos: Record<string, unknown>) => 
 	};
 }
 
-/** Envío programático de una acción (por ejemplo al marcar un checkbox). */
-export async function accion(ruta: string, campos: Record<string, string | number | boolean>, el?: Element | null) {
+/** Envío programático de una acción (por ejemplo al marcar un checkbox). `refrescar: false` si van varias seguidas: al final, `invalidateAll()`. */
+export async function accion(ruta: string, campos: Record<string, string | number | boolean>, el?: Element | null, { refrescar = true } = {}) {
 	const fd = new FormData();
 	for (const [k, v] of Object.entries(campos)) fd.set(k, String(v));
 	let result: ReturnType<typeof deserialize>;
@@ -58,7 +58,7 @@ export async function accion(ruta: string, campos: Record<string, string | numbe
 		if (typeof datos.mensaje === 'string') avisar(datos.mensaje);
 		if (typeof datos.momento === 'string') dispararMomento(datos.momento as EventoMomento, el);
 		registrar({ evento: 'accion_ok', nombre: ruta.split('?')[1] ? `${normalizarRuta(location.pathname)}?${ruta.split('?')[1]}` : ruta });
-		await invalidateAll();
+		if (refrescar) await invalidateAll();
 		return datos;
 	}
 	if (result.type === 'failure') {

@@ -1,7 +1,7 @@
 // «He comprado algo»: de lo que se escribe (o dice el ticket) a qué es, si ya lo hay y en qué sitio va, por lo que se parece a lo que ya está guardado.
 import { adivinarTipo, articuloExistente } from './altaRapida';
 import type { TipoArticulo } from './schema';
-import type { TicketLeido } from './ticket';
+import type { TicketLeido, TipoLinea } from './ticket';
 
 export interface ArticuloCompra {
 	id: number;
@@ -136,6 +136,52 @@ export function casarTicket<L extends LineaCompra>(escritas: L[], t: Pick<Ticket
 		return { ...f, importeCent: f.importeCent ?? lineas[mejor].importeCent, cantidad: f.cantidad !== 1 ? f.cantidad : lineas[mejor].cantidad };
 	});
 	return { filas, nuevas: [...libres].map((i) => lineas[i]).filter((l) => l.nombre) };
+}
+
+export interface LineaPropuesta {
+	tipo: TipoArticulo;
+	marca: string | null;
+	categoria: string | null;
+	/** La ficha que ya existe para eso. */
+	articuloId: number | null;
+	/** Va al inventario; si no, solo cuenta para el gasto. */
+	guardar: boolean;
+	/** Es la misma que ya está en el inventario: se le pone el precio, sin sumar otra. */
+	yaContada: boolean;
+	sitio: SitioCompra | null;
+	/** Lo que hay al lado de ese sitio, para decir dónde va. */
+	junto: string | null;
+	/** Fichas que podrían ser eso, de más a menos. */
+	parecidas: number[];
+	/** Hay algo muy parecido y no se sabe si es eso: mejor preguntar que duplicar la ficha. */
+	dudosa: boolean;
+}
+
+/**
+ * Qué hacer con una línea de un ticket. Al inventario van las herramientas y lo que ya se lleva en él.
+ * `leido`: qué es según la lectura; manda sobre lo que se deduce del nombre (que toma por herramienta lo que no conoce).
+ * Un ticket viejo de algo que se dio de alta después habla de esa misma cosa, no de otra más.
+ */
+export function proponerLinea<A extends ArticuloCompra & { creado: string }>(nombre: string, fecha: string | null, articulos: A[], leido: TipoLinea | null = null): LineaPropuesta {
+	const que = describirCompra(nombre, articulos);
+	const iguales = posiblesIguales(nombre, articulos);
+	const igual = iguales.length === 1 ? iguales[0] : null;
+	const cerca = parecidos(nombre, articulos).filter((x) => x.parte >= 0.5);
+	const parecidas = [...new Set([...iguales, ...cerca.map((x) => x.a)])].slice(0, 4);
+	const interesa = leido === 'herramienta' || iguales.length > 0;
+	const dudosa = !igual && interesa && parecidas.length > 0;
+	const [sugerido] = igual?.muebleId || igual?.zonaId ? [] : sugerirSitios(nombre, articulos, 1);
+	return {
+		...que,
+		tipo: igual?.tipo ?? (leido && leido !== 'otro' ? leido : que.tipo),
+		articuloId: igual?.id ?? null,
+		guardar: igual != null || (interesa && !dudosa),
+		yaContada: igual != null && fecha != null && fecha <= igual.creado.slice(0, 10),
+		sitio: sugerido?.seguro ? { muebleId: sugerido.muebleId, nivel: sugerido.nivel, zonaId: sugerido.zonaId, contenedorId: sugerido.contenedorId } : null,
+		junto: sugerido?.seguro ? sugerido.porque[0] : null,
+		parecidas: parecidas.map((a) => a.id),
+		dudosa
+	};
 }
 
 /** Concepto del gasto: el nombre si es una cosa; si son varias, las primeras. */

@@ -9,7 +9,7 @@
 	import Logo from '$comp/Logo.svelte';
 	import { jarvis } from '$lib/jarvis.svelte';
 	import { configurarMomentos } from '$lib/momentos';
-	import { Boxes, BookOpenText, ClipboardList, CalendarDays, CarFront, House, Map as MapIcon, Mic, Plus, Ruler, Search, Settings, ShieldCheck, ShoppingCart, Users, Warehouse, Wrench } from '@lucide/svelte';
+	import { Boxes, BookOpenText, ClipboardList, CalendarDays, CarFront, House, Map as MapIcon, Mic, Plus, Ruler, Search, Settings, ShieldCheck, ShoppingCart, Users, Warehouse, Wrench, ScanText } from '@lucide/svelte';
 
 	let { data, children } = $props();
 	let buscando = $state(false);
@@ -91,6 +91,7 @@
 	const ATAJOS: Pagina[] = [
 		{ permiso: 'vehiculos', href: '/agenda', texto: 'Agenda', icono: CalendarDays },
 		{ permiso: 'inventario', href: '/compras/nueva', texto: 'He comprado algo', icono: ShoppingCart },
+		{ permiso: 'dinero', href: '/contabilidad/tickets', texto: 'Tickets y compras online', icono: ScanText },
 		{ permiso: 'inventario', href: '/faenas?nueva', texto: 'Preparar una faena', icono: ClipboardList },
 		{ permiso: 'inventario', href: '/inventario/medidas', texto: 'Medidas y pares de apriete', icono: Ruler },
 		{ permiso: 'inventario', href: '/inventario/plano', texto: 'Plano del local', icono: MapIcon },

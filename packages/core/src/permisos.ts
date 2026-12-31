@@ -20,7 +20,7 @@ export const normalizarPermisos = (xs: unknown): Permiso[] => (Array.isArray(xs)
 const RUTAS: [RegExp, Permiso][] = [
 	[/^\/jarvis\/fallos(\/|$)/, 'ajustes'],
 	[/^\/(contabilidad|facturas|gastos)(\/|$)/, 'dinero'],
-	[/^\/api\/(exportar|leer-ticket)(\/|$)/, 'dinero'],
+	[/^\/api\/(exportar|leer-ticket|leer-compras)(\/|$)/, 'dinero'],
 	[/^\/archivos\/(movimiento|ajuste)\//, 'dinero'],
 	[/^\/(flota|restauraciones|contactos|agenda|captura)(\/|$)/, 'vehiculos'],
 	[/^\/archivos\/(vehiculo|entrada|vencimiento|pendiente|restauracion)\//, 'vehiculos'],

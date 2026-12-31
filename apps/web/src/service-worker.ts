@@ -9,7 +9,8 @@ import { build, files, version } from '$service-worker';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 const CACHE = `novaz-${version}`;
-const ESTATICOS = [...build, ...files.filter((f) => !f.endsWith('.webmanifest'))];
+// El lector de PDF pesa más que el resto junto y se usa de vez en cuando: se baja al abrir uno
+const ESTATICOS = [...build.filter((f) => !f.includes('pdf.worker')), ...files.filter((f) => !f.endsWith('.webmanifest'))];
 
 sw.addEventListener('install', (e) => {
 	e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ESTATICOS)).then(() => sw.skipWaiting()));

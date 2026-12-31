@@ -8,7 +8,7 @@
 	import Placa from '$comp/Placa.svelte';
 	import SubirArchivos from '$comp/SubirArchivos.svelte';
 	import { accion, enviar } from '$lib/enviar';
-	import { ArrowLeft, Check, CircleAlert, Fuel, Gauge, Boxes, ClipboardList, ListChecks, NotebookPen, ReceiptText, ShoppingCart, Warehouse } from '@lucide/svelte';
+	import { ArrowLeft, Check, CircleAlert, Fuel, Gauge, Boxes, ClipboardList, ListChecks, NotebookPen, ReceiptText, ScanText, ShoppingCart, Warehouse } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 
 	let { data } = $props();
@@ -59,6 +59,13 @@
 			<span class="flex-1">
 				<span class="block font-semibold">He comprado algo</span>
 				<span class="block text-xs text-texto-3">{dinero ? 'El gasto y su sitio en el taller, de una vez' : 'Al inventario, en su sitio'}</span>
+			</span>
+		</a>{/if}
+		{#if dinero}<a href="/contabilidad/tickets" class="tarjeta mb-3 flex items-center gap-4 p-4 transition hover:border-acento/50 active:scale-[0.99]">
+			<span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-acento/15 text-acento"><ScanText size={24} /></span>
+			<span class="flex-1">
+				<span class="block font-semibold">Tickets y compras online</span>
+				<span class="block text-xs text-texto-3">Fotos, capturas o PDF, varios a la vez</span>
 			</span>
 		</a>{/if}
 		{#if dinero}<a href="/contabilidad/nuevo" class="tarjeta mb-6 flex items-center gap-4 p-4 transition hover:border-acento/50 active:scale-[0.99]">
