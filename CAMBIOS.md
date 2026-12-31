@@ -8,14 +8,18 @@ Qué ha cambiado en novaz, contado para quien lo usa. El detalle técnico está 
 
 ## Sin publicar
 
-- Al pulsar algo del inventario se abre su ficha. La ruta para encontrarlo sale solo al pulsar su ubicación. Vale para Herramientas, Recambios y consumibles, Medidas y el buscador.
-- El lápiz de editar sale de las listas del inventario: está dentro de la ficha, y así los nombres se leen mejor en el móvil.
+- Nada por ahora.
 
 ## Mejoras pendientes
 
 Están en [Issues](https://github.com/jyyvbbm59z-cmyk/novaz-dashboard/issues?q=is%3Aissue+label%3Amejora), una por mejora. Se cierran al publicar la versión que las trae.
 
 Lo que se corrige sale del uso: Jarvis guarda en `/jarvis/fallos` lo que no entiende y «Copiar para la revisión» lo deja listo.
+
+## 1.3.0 · 2026-12-31 · Ficha a la primera
+
+- Al pulsar algo del inventario se abre su ficha. La ruta para encontrarlo sale solo al pulsar su ubicación. Vale para Herramientas, Recambios y consumibles, Medidas y el buscador.
+- El lápiz de editar sale de las listas del inventario: está dentro de la ficha, y así los nombres se leen mejor en el móvil.
 
 ## 1.2.1 · 2026-12-31 · Fotos del inventario
 
