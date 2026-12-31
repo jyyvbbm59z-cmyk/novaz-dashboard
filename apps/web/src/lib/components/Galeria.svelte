@@ -54,7 +54,7 @@
 	<div class="grid gap-1.5 {columnas}">
 		{#each fotos as f, i (f.id)}
 			<button class="group relative aspect-square overflow-hidden rounded-lg bg-superficie-2" onclick={() => abrir(i)}>
-				<img src="/archivos/{f.clave}?mini" alt={f.pie ?? f.nombre} loading="lazy" class="h-full w-full object-cover transition group-hover:scale-[1.03]" />
+				<img src="/archivos/{f.clave}?mini" alt={f.pie ?? f.nombre} loading="lazy" class="h-full w-full bg-foto object-cover transition group-hover:scale-[1.03]" />
 				{#if f.id === portadaId}<Star size={14} class="absolute top-1.5 left-1.5 fill-acento text-acento drop-shadow" />{/if}
 			</button>
 		{/each}
@@ -92,7 +92,7 @@
 				</div>
 			</div>
 			<div class="relative flex min-h-0 flex-1 items-center justify-center px-2 pb-4">
-				<img src="/archivos/{f.clave}" alt={f.pie ?? f.nombre} class="max-h-full max-w-full rounded object-contain" />
+				<img src="/archivos/{f.clave}" alt={f.pie ?? f.nombre} class="max-h-full max-w-full rounded bg-foto object-contain" />
 				{#if fotos.length > 1}
 					<button class="btn btn-icono absolute left-3 border-white/10 bg-black/50 text-white" onclick={() => mover(-1)} aria-label="Anterior"><ChevronLeft /></button>
 					<button class="btn btn-icono absolute right-3 border-white/10 bg-black/50 text-white" onclick={() => mover(1)} aria-label="Siguiente"><ChevronRight /></button>

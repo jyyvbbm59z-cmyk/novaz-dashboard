@@ -210,7 +210,7 @@
 			<li id="a-{a.id}">
 				<button class="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-superficie-2 {articuloMarcado === a.id ? 'bg-acento/10' : ''}" onclick={() => ((verId = a.id), (hVer = true))}>
 					<span class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-superficie-3">
-						{#if a.portada}<img src="/archivos/{a.portada}?mini" alt="" class="h-full w-full object-cover" />{:else}<Wrench size={15} class="text-texto-3" />{/if}
+						{#if a.portada}<img src="/archivos/{a.portada}?mini" alt="" class="h-full w-full bg-foto object-cover" />{:else}<Wrench size={15} class="text-texto-3" />{/if}
 					</span>
 					<span class="min-w-0 flex-1">
 						<span class="block truncate text-sm font-medium">{a.nombre}{a.cantidad > 1 ? ` ×${a.cantidad.toLocaleString('es-ES')}` : ''}</span>

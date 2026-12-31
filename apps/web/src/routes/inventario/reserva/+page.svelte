@@ -70,7 +70,7 @@
 			<li class="flex items-center">
 				<button class="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left transition hover:bg-superficie-2" onclick={() => tocar(a)}>
 					<span class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-superficie-3">
-						{#if a.portada}<img src="/archivos/{a.portada}?mini" alt="" class="h-full w-full object-cover" />{:else if a.tipo === 'consumible'}<Droplets size={18} class="text-texto-3" />{:else}<Package size={18} class="text-texto-3" />{/if}
+						{#if a.portada}<img src="/archivos/{a.portada}?mini" alt="" class="h-full w-full bg-foto object-cover" />{:else if a.tipo === 'consumible'}<Droplets size={18} class="text-texto-3" />{:else}<Package size={18} class="text-texto-3" />{/if}
 					</span>
 					<span class="min-w-0 flex-1">
 						<span class="block truncate text-sm font-medium">{a.nombre}</span>

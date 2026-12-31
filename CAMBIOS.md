@@ -16,6 +16,10 @@ Están en [Issues](https://github.com/jyyvbbm59z-cmyk/novaz-dashboard/issues?q=i
 
 Lo que se corrige sale del uso: Jarvis guarda en `/jarvis/fallos` lo que no entiende y «Copiar para la revisión» lo deja listo.
 
+## 1.2.1 · 2026-12-31 · Fotos del inventario
+
+- Las fotos sin fondo del inventario se ven sobre blanco, también con el tema oscuro: las herramientas negras ya no se pierden.
+
 ## 1.2.0 · 2026-12-30 · Jarvis
 
 - Asistente de voz: dónde está algo, dónde guardarlo, compras, cantidades, roturas, cambios de sitio e inventario de un cajón dictado. Consulta solo; para apuntar espera un «vale», y se puede deshacer.

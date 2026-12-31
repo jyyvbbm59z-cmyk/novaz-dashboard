@@ -19,6 +19,7 @@
 	--texto: #ecebe8;
 	--texto-2: #a3a8b0;
 	--texto-3: #6c727c;
+	--foto: #ffffff;
 	--vencido: #f0524f;
 	--urgente: #ff8a3d;
 	--pronto: #7aa2ff;
@@ -58,6 +59,7 @@
 	--color-superficie: var(--superficie);
 	--color-superficie-2: var(--superficie-2);
 	--color-superficie-3: var(--superficie-3);
+	--color-foto: var(--foto);
 	--color-borde: var(--borde);
 	--color-texto: var(--texto);
 	--color-texto-2: var(--texto-2);
