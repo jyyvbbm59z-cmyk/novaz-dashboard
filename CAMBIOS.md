@@ -10,6 +10,7 @@ Qué ha cambiado en novaz, contado para quien lo usa. El detalle técnico está 
 
 - **Tickets y compras online, de golpe** (en «Registrar» y en Dinero): fotos, capturas de «Mis pedidos», facturas en PDF, CSV o el texto pegado, todos a la vez. Un mismo archivo puede traer varias compras. Se repasan y se apuntan todas de un toque, cada una con su ticket.
 - Si el gasto ya estaba apuntado, no lo repite: le pone el ticket que le faltaba. Tampoco apunta dos veces la misma foto ni el mismo pedido.
+- **Las fotos se leen mejor**, también en «He comprado algo»: se recorta el ticket y llega ampliado, aunque salga media mesa. Si el año parece mal leído o las líneas no suman el total, avisa.
 - Las herramientas del ticket van al inventario con su precio. Si es una que ya tienes, le pone el precio en vez de sumar otra, y si se parece a alguna, pregunta antes de abrir ficha nueva.
 
 ## Mejoras pendientes

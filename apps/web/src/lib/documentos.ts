@@ -1,6 +1,6 @@
 // De un justificante (foto, captura, PDF, CSV o página guardada) a lo que se manda a leer: páginas o texto.
 import { lineasDePdf } from '@novaz/core';
-import { trozosParaLeer } from './imagenes';
+import { ticketParaLeer } from './imagenes';
 
 /** Lo que admite el selector de archivos. */
 export const TIPOS_JUSTIFICANTE = 'image/*,application/pdf,text/csv,text/plain,text/html,.csv,.txt,.html,.htm';
@@ -19,7 +19,7 @@ export const esAdjuntable = (f: File) => f.type.startsWith('image/') || esPdf(f)
 
 export async function prepararDocumento(f: File): Promise<Documento> {
 	if (esPdf(f)) return leerPdf(f);
-	if (f.type.startsWith('image/')) return { imagenes: await trozosParaLeer(f) };
+	if (f.type.startsWith('image/')) return { imagenes: await ticketParaLeer(f) };
 	if (/^text\/|^application\/(csv|vnd\.ms-excel)$/.test(f.type) || /\.(csv|txt|html?)$/i.test(f.name)) {
 		const t = await f.text();
 		const texto = /<(html|body|table|div)\b/i.test(t) ? textoDeHtml(t) : t;

@@ -50,14 +50,21 @@ export async function leerCompras(ai: Ai, doc: { imagenes?: { mime: string; byte
 		if (!extraerJson(r?.response)) throw new Error('respuesta sin JSON (¿cortada?)');
 		return normalizarCompras(r?.response, hoy, categorias);
 	};
-	const partes: unknown[] = doc.texto
-		? trocearTexto(doc.texto).map((t) => `Saca las compras de este documento y devuelve el JSON.\n\n<documento>\n${t}\n</documento>`)
-		: [
-				[
-					{ type: 'text', text: 'Saca las compras de este documento y devuelve el JSON.' },
-					...(doc.imagenes ?? []).map((i) => ({ type: 'image_url', image_url: { url: `data:${i.mime};base64,${base64(i.bytes)}` } }))
-				]
-			];
+	const conImagenes = (xs: { mime: string; bytes: ArrayBuffer }[]) => [
+		{ type: 'text', text: 'Saca las compras de este documento y devuelve el JSON.' },
+		...xs.map((i) => ({ type: 'image_url', image_url: { url: `data:${i.mime};base64,${base64(i.bytes)}` } }))
+	];
+	const imagenes = doc.imagenes ?? [];
+	if (imagenes.length) {
+		try {
+			return await leer(conImagenes(imagenes));
+		} catch (e) {
+			if (imagenes.length === 1) throw e;
+			// Todas juntas no ha podido: de una en una, y se juntan por el número de pedido
+			return unirCompras((await Promise.all(imagenes.map((i) => leer(conImagenes([i]))))).flat());
+		}
+	}
+	const partes = trocearTexto(doc.texto ?? '').map((t) => `Saca las compras de este documento y devuelve el JSON.\n\n<documento>\n${t}\n</documento>`);
 	return unirCompras((await Promise.all(partes.map(leer))).flat());
 }
 

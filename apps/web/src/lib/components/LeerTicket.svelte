@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Botón «Leer ticket con foto»: la IA rellena importe, fecha, comercio, IVA y litros.
 	import { avisar } from '$lib/avisos.svelte';
-	import { fotoParaLeer } from '$lib/imagenes';
+	import { fotoParaLeer, ticketParaLeer } from '$lib/imagenes';
 	import { eurosInput, type TicketLeido } from '@novaz/core';
 	import { registrar, ticketLeido } from '$lib/uso';
 	import { Camera, Images, LoaderCircle, ScanText } from '@lucide/svelte';
@@ -19,7 +19,8 @@
 		try {
 			const foto = await fotoParaLeer(f);
 			const fd = new FormData();
-			fd.set('imagen', foto);
+			// Se lee recortado y ampliado; se guarda la foto entera
+			fd.set('imagen', (await ticketParaLeer(f, 1))[0]);
 			const r = await fetch('/api/leer-ticket', { method: 'POST', body: fd });
 			if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? 'No he podido leer el ticket');
 			const t = (await r.json()) as TicketLeido;

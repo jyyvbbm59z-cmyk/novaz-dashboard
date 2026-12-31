@@ -17,6 +17,7 @@ export * from './combustible';
 export * from './taller';
 export * from './informe';
 export * from './ticket';
+export * from './recorte';
 export * from './agenda';
 export * from './mejoras';
 export * from './uso';

@@ -216,7 +216,7 @@
 
 	{#each [...pendientes, ...hechas] as p (p.clave)}
 		{@const d = docs.find((x) => x.clave === p.doc)}
-		<TarjetaCompra {p} destino={destinoDe(p)} gasto={gastoDe(p)} url={d?.url ?? null} imagen={Boolean(d?.archivo && !esPdf(d.archivo))} articulos={data.articulos} {categorias} vehiculos={data.vehiculosMenu} conInventario={data.conInventario} alReintentar={() => subir(p)} />
+		<TarjetaCompra {p} destino={destinoDe(p)} gasto={gastoDe(p)} url={d?.url ?? null} imagen={Boolean(d?.archivo && !esPdf(d.archivo))} hoy={data.hoy} articulos={data.articulos} {categorias} vehiculos={data.vehiculosMenu} conInventario={data.conInventario} alReintentar={() => subir(p)} />
 	{/each}
 
 	{#if pendientes.length}

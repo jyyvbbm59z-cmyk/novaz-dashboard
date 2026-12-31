@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Una compra leída en la bandeja de tickets: se ve de un vistazo qué se va a apuntar, y se corrige tocándola.
 	import { falta, type ArticuloBandeja, type LineaBandeja, type Propuesta } from '$lib/bandeja';
-	import { conceptoCompra, euros, parsearEuros, type DestinoCompra, type GastoApuntado } from '@novaz/core';
+	import { anioDudoso, conceptoCompra, euros, parsearEuros, type DestinoCompra, type GastoApuntado } from '@novaz/core';
 	import { Boxes, Check, ChevronDown, CircleAlert, FileText, LoaderCircle, Paperclip, RotateCw } from '@lucide/svelte';
 
 	let {
@@ -10,6 +10,7 @@
 		gasto,
 		url,
 		imagen,
+		hoy,
 		articulos,
 		categorias,
 		vehiculos,
@@ -23,6 +24,7 @@
 		/** El documento, para mirarlo (null si era texto pegado). */
 		url: string | null;
 		imagen: boolean;
+		hoy: string;
 		articulos: ArticuloBandeja[];
 		categorias: { id: number; nombre: string }[];
 		vehiculos: { id: number; alias: string }[];
@@ -44,6 +46,9 @@
 	const alInventario = $derived(conInventario ? p.lineas.filter((l) => l.guardar) : []);
 	const suma = $derived(p.lineas.reduce((t, l) => t + (l.importeCent ?? 0), 0));
 	const total = $derived(parsearEuros(p.total) ?? 0);
+	const otroAnio = $derived(imagen && nueva && pendiente ? anioDudoso(p.fecha || null, hoy) : null);
+	// Todas las líneas con precio y no suman el total: algo se ha leído mal, o hay un descuento
+	const noCuadra = $derived(p.lineas.length > 0 && p.lineas.every((l) => l.importeCent != null) && total > 0 && suma !== total);
 	const titulo = $derived(p.concepto.trim() || (p.lineas.length ? conceptoCompra(p.lineas) : '') || (p.tienda ? `Compra en ${p.tienda}` : 'Sin leer'));
 	const dudosas = $derived(conInventario ? p.lineas.filter((l) => l.dudosa).length : 0);
 	const nombreDe = (id: number) => articulos.find((a) => a.id === id)?.nombre ?? '';
@@ -83,6 +88,16 @@
 			{:else if pendiente}<ChevronDown size={18} class="shrink-0 text-texto-3 transition {abierta ? 'rotate-180' : ''}" />{/if}
 		</button>
 	</div>
+
+	{#if otroAnio}
+		<div class="flex items-center gap-3 border-t border-borde px-4 py-2 text-sm nivel-urgente">
+			<CircleAlert size={16} class="shrink-0" /> <span class="min-w-0 flex-1">¿De {p.fecha.slice(0, 4)}? A veces el año se lee mal.</span>
+			<button type="button" class="btn h-10 shrink-0 text-sm" onclick={() => (p.fecha = otroAnio!)}>Es de {otroAnio.slice(0, 4)}</button>
+		</div>
+	{/if}
+	{#if noCuadra && nueva && pendiente && !abierta}
+		<p class="flex items-center gap-2 border-t border-borde px-4 py-2.5 text-sm nivel-urgente"><CircleAlert size={16} class="shrink-0" /> Las líneas suman {euros(suma)}, no {euros(total)}. Tócala para mirarlo.</p>
+	{/if}
 
 	{#if p.estado === 'sin_archivo'}
 		<div class="flex items-center gap-3 border-t border-borde px-4 py-2.5 text-sm">
@@ -151,7 +166,7 @@
 							</li>
 						{/each}
 					</ul>
-					{#if suma && total && suma !== total}<p class="text-xs text-texto-3">Las líneas suman {euros(suma)}: {suma < total ? 'faltan' : 'sobran'} {euros(Math.abs(total - suma))} (envío, un descuento o algo mal leído).</p>{/if}
+					{#if noCuadra}<p class="text-xs text-texto-3">Las líneas suman {euros(suma)}: {suma < total ? 'faltan' : 'sobran'} {euros(Math.abs(total - suma))} (envío, un descuento o algo mal leído).</p>{/if}
 				{/if}
 
 				{#if nueva}<button type="button" class="btn h-11 self-start text-sm" onclick={() => ((p.elegido = 'saltar'), (tocada = true), (abierta = false))}>No apuntar esta</button>{/if}
