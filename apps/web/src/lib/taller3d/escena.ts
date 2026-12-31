@@ -3,7 +3,6 @@
 import { conRejilla, frenteDe, frenteDeMueble, huella, ordenLetra, plantaDe, PLANO_LOCAL as P, rejillaBalda, REJILLA, rutaPorParadas, suavizarRuta, VISTA_PLANO, type PtRuta } from '@novaz/core';
 import type { Contenedor, Mueble, Zona } from '@novaz/core/schema';
 import {
-	ACESFilmicToneMapping,
 	AdditiveBlending,
 	Box3,
 	BoxGeometry,
@@ -12,20 +11,21 @@ import {
 	CanvasTexture,
 	Color,
 	CylinderGeometry,
-	DirectionalLight,
 	DoubleSide,
 	EdgesGeometry,
 	Fog,
 	Group,
-	HemisphereLight,
+	HalfFloatType,
+	InstancedMesh,
 	LineBasicMaterial,
 	LineSegments,
 	Material,
 	Mesh,
 	MeshBasicMaterial,
+	Matrix4,
 	MeshStandardMaterial,
+	AgXToneMapping,
 	Object3D,
-	PCFShadowMap,
 	PerspectiveCamera,
 	PlaneGeometry,
 	PMREMGenerator,
@@ -43,11 +43,15 @@ import {
 	TextureLoader,
 	Vector2,
 	Vector3,
-	WebGLRenderer
+	WebGLRenderer,
+	WebGLRenderTarget,
+	LinearMipmapLinearFilter
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { alfombra, altillo, escalera, objetos, paredes, persiana, pilares, suelo, texturaHalo } from './local';
+import { Horno, repartir, type Zona3 } from './horno';
+import { alfombra, altillo, escalera, objetos, paredes, persiana, pilares, suelo, techo, texturaHalo } from './local';
+import { comunes, superficie, texturas } from './materiales';
 import { muebleAbrible, mueblePlegado, ranuras, type MuebleAbrible, type Ranura } from './muebles';
 import { Lote } from './piezas';
 
@@ -119,28 +123,38 @@ export class Taller {
 	private turno = 0;
 	private limpiar: (() => void)[] = [];
 
-	// Materiales por capas: se apagan y encienden enteras
+	// Las superficies, por capas: se apagan y se quitan enteras
+	private acento = new Color();
+	private com = comunes(this.acento);
+	private uHorno: { value: Texture | null } = { value: null };
+	private sup = (cortable = true) => superficie(this.com, { cortable, horno: this.uHorno });
 	private mat = {
-		suelo: this.std(0.8),
-		bajo: this.std(0.85),
-		alto: this.std(0.95),
-		pilar: this.std(0.8),
-		altillo: this.std(0.75),
-		cosas0: this.std(0.7),
-		cosas1: this.std(0.7),
-		muebles0: this.std(0.5, 0.15),
-		muebles1: this.std(0.5, 0.15),
-		persiana: this.std(0.5, 0.4)
+		suelo: superficie(this.com, { cortable: false, espejo: true, horno: this.uHorno }),
+		bajo: this.sup(),
+		alto: this.sup(),
+		techo: this.sup(),
+		altillo: this.sup(),
+		baranda: this.sup(),
+		cosas0: this.sup(),
+		cosas1: this.sup(),
+		muebles0: this.sup(),
+		muebles1: this.sup(),
+		persiana: this.sup()
 	};
-	private opac: Record<string, number> = {};
-	private aristas = new LineBasicMaterial({ color: '#ffb347', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false });
+	/** El mueble buscado en la maqueta. */
+	private matSenalado = this.sup();
+	/** El que se abre: con su propio mapa de luz. */
+	private matAbierto = superficie(this.com, { cortable: false });
+	private vidrio = new MeshStandardMaterial({ color: '#dfeef0', transparent: true, opacity: 0.16, roughness: 0.06, depthWrite: false });
+	private horno: Horno | null = null;
+	private hornoAbierto: Horno | null = null;
+	/** Lo que tapa el mueble abierto no se pinta: plano por delante de él. */
+	private corte: { en: Vector3; k: number } | null = null;
 	private halo: Texture;
-	private acento: Color;
 	private planta1 = new Group();
 	private persiana = new Group();
 	private fijos: Mesh[] = [];
-	private hemi = new HemisphereLight('#ffffff', '#8d9196', 1.7);
-	private sol = new DirectionalLight('#ffffff', 1.5);
+	private mallas = new Map<number, Mesh>();
 	private cometa: Sprite;
 	private rastro = new Group();
 	private abierto: { m: Mueble; a: MuebleAbrible; extra: Group; resto: Group } | null = null;
@@ -166,32 +180,25 @@ export class Taller {
 		private d: Datos,
 		opts: { acento: string; reducido: boolean }
 	) {
-		this.acento = new Color(opts.acento || '#ebab00');
+		this.acento.set(opts.acento || '#ebab00');
+		this.matSenalado.emissive = this.acento;
+		this.matSenalado.emissiveIntensity = 0.45;
 		this.reducido = opts.reducido;
 		this.r = new WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
-		this.r.toneMapping = ACESFilmicToneMapping;
-		this.r.toneMappingExposure = 1.05;
-		this.r.shadowMap.enabled = true;
-		this.r.shadowMap.type = PCFShadowMap;
-		this.r.shadowMap.autoUpdate = false;
-		this.escena.background = new Color('#0b0d10');
-		this.escena.fog = new Fog('#0b0d10', 26, 60);
+		this.r.toneMapping = AgXToneMapping;
+		this.r.toneMappingExposure = 1.36;
+		this.com.uTexturas.value = texturas(this.r).texture;
+		this.escena.background = new Color('#111315');
+		this.escena.fog = new Fog('#111315', 26, 60);
 		const pm = new PMREMGenerator(this.r);
 		this.escena.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-		this.escena.environmentIntensity = 0.35;
+		this.escena.environmentIntensity = 0.9;
 		pm.dispose();
 
 		this.halo = texturaHalo();
 		this.cometa = new Sprite(new SpriteMaterial({ map: this.halo, color: this.acento, blending: AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
 		this.cometa.visible = false;
-		this.sol.position.set(-5, 15, -4);
-		this.sol.target.position.set(3.6, 0, 8);
-		this.sol.castShadow = true;
-		this.sol.shadow.mapSize.set(2048, 2048);
-		Object.assign(this.sol.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 36 });
-		this.sol.shadow.bias = -0.0006;
-		this.sol.shadow.normalBias = 0.03;
-		this.escena.add(this.hemi, this.sol, this.sol.target, this.cometa, this.rastro, this.senales, this.etiquetas);
+		this.escena.add(this.cometa, this.rastro, this.senales, this.etiquetas);
 
 		this.construir();
 		this.control = new OrbitControls(this.cam, lienzo);
@@ -202,10 +209,6 @@ export class Taller {
 		this.marco = requestAnimationFrame(this.pintar);
 	}
 	private reducido: boolean;
-
-	private std(roughness: number, metalness = 0) {
-		return new MeshStandardMaterial({ vertexColors: true, roughness, metalness });
-	}
 
 	// ─── Construcción ────────────────────────────────────────────────────────
 
@@ -223,78 +226,109 @@ export class Taller {
 	}
 
 	private construir() {
-		const anadir = (l: Lote, mat: Material, padre: Object3D = this.escena, sombra = true) => {
+		const anadir = (l: Lote, mat: Material, padre: Object3D = this.escena) => {
 			if (l.vacio) return;
-			const m = l.malla(mat, sombra);
+			const m = l.malla(mat);
 			padre.add(m);
 			this.fijos.push(m);
 		};
 		const w = paredes();
+		pilares(w.bajo, w.alto);
 		anadir(suelo(), this.mat.suelo);
 		anadir(w.bajo, this.mat.bajo);
 		anadir(w.alto, this.mat.alto);
-		(this.fijos[this.fijos.length - 1] as Mesh).castShadow = false;
-		anadir(pilares(), this.mat.pilar);
-		(this.fijos[this.fijos.length - 1] as Mesh).castShadow = false;
+		anadir(techo(), this.mat.techo);
 		this.escena.add(this.planta1);
-		anadir(altillo(), this.mat.altillo, this.planta1);
-		anadir(escalera(), this.mat.altillo);
+		const a = altillo();
+		anadir(a.postes, this.mat.bajo);
+		anadir(a.tablero, this.mat.altillo, this.planta1);
+		anadir(a.baranda, this.mat.baranda, this.planta1);
+		anadir(escalera(), this.mat.baranda);
 		for (const pl of [0, 1]) {
 			const padre = pl ? this.planta1 : this.escena;
-			anadir(objetos(pl), pl ? this.mat.cosas1 : this.mat.cosas0, padre);
-			const a = alfombra(pl);
-			if (a) padre.add(a);
+			const o = objetos(pl);
+			anadir(o.l, pl ? this.mat.cosas1 : this.mat.cosas0, padre);
+			if (!o.vidrio.vacio) padre.add(o.vidrio.malla(this.vidrio));
+			const f = alfombra(pl);
+			if (f) padre.add(f);
 		}
 		const p = persiana();
 		this.persiana.position.set(p.x, p.y, p.z);
 		this.persiana.rotation.y = p.giro;
-		this.persiana.add(p.l.malla(this.mat.persiana));
-		this.escena.add(this.persiana);
+		const m = p.l.malla(this.mat.persiana);
+		this.persiana.add(m);
+		this.escena.add(this.persiana, this.grupoMuebles);
+		this.fijos.push(m);
 		this.montarMuebles();
 	}
 
 	private grupoMuebles = new Group();
-	/** Todos los muebles cerrados, en dos mallas (una por planta). `sin` = el que está abierto aparte. */
-	private montarMuebles(sin: number | null = null) {
+	/** Todos los muebles cerrados, cada uno en su malla: el que se abre solo tiene que esconderse. */
+	private montarMuebles() {
 		this.soltar(this.grupoMuebles);
 		this.tocables = [];
-		const cajas: BufferGeometry[] = [];
-		for (const pl of [0, 1]) {
+		this.mallas.clear();
+		for (const m of this.d.muebles) {
+			if (m.zonaId == null) continue;
+			const pl = this.planta(m);
+			const c = this.centro(m);
+			const a = this.mirada(m);
+			const { W, H } = frenteDeMueble(m);
+			const alto = Math.max(H, 0.3);
+			const toque = new Mesh(new BoxGeometry(W + 0.05, alto + 0.05, m.fondo + 0.05), new MeshBasicMaterial({ visible: false }));
+			toque.position.set(c.x, c.y + alto / 2, c.z);
+			toque.rotation.y = (a * Math.PI) / 180;
+			toque.userData = { muebleId: m.id, planta: pl };
+			toque.updateMatrixWorld();
+			this.tocables.push(toque);
 			const l = new Lote();
-			for (const m of this.d.muebles) {
-				if (this.planta(m) !== pl || m.zonaId == null) continue;
-				const c = this.centro(m);
-				const a = this.mirada(m);
-				const { W, H } = frenteDeMueble(m);
-				const alto = Math.max(H, 0.3);
-				const toque = new Mesh(new BoxGeometry(W + 0.05, alto + 0.05, m.fondo + 0.05), new MeshBasicMaterial({ visible: false }));
-				toque.position.set(c.x, c.y + alto / 2, c.z);
-				toque.rotation.y = (a * Math.PI) / 180;
-				toque.userData = { muebleId: m.id, planta: pl };
-				toque.updateMatrixWorld();
-				this.grupoMuebles.add(toque);
-				this.tocables.push(toque);
-				if (m.id === sin) continue;
-				l.en(c.x, c.y, c.z, a, () => mueblePlegado(l, m));
-				const e = new EdgesGeometry(new BoxGeometry(W, alto, m.fondo));
-				e.applyMatrix4(toque.matrixWorld);
-				cajas.push(e);
-			}
-			if (!l.vacio) this.grupoMuebles.add(l.malla(pl ? this.mat.muebles1 : this.mat.muebles0));
+			l.en(c.x, c.y, c.z, a, () => mueblePlegado(l, m));
+			this.grupoMuebles.add(toque);
+			if (l.vacio) continue;
+			const malla = l.malla(pl ? this.mat.muebles1 : this.mat.muebles0);
+			malla.visible = m.id !== this.abierto?.m.id;
+			malla.userData.planta = pl;
+			this.mallas.set(m.id, malla);
+			this.grupoMuebles.add(malla);
 		}
-		// Siluetas de luz: para cuando el resto se vuelve transparente
-		const total = cajas.reduce((s, g) => s + g.getAttribute('position').count * 3, 0);
-		const pos = new Float32Array(total);
-		let k = 0;
-		for (const g of cajas) (pos.set(g.getAttribute('position').array as Float32Array, k), (k += g.getAttribute('position').count * 3), g.dispose());
-		const g = new BufferGeometry();
-		g.setAttribute('position', new BufferAttribute(pos, 3));
-		this.grupoMuebles.add(new LineSegments(g, this.aristas));
-		this.escena.add(this.grupoMuebles);
-		this.sombras();
+		this.hornear();
 	}
-	private sombras() {
-		this.r.shadowMap.needsUpdate = true;
+
+	// ─── La luz ──────────────────────────────────────────────────────────────
+
+	private movil = matchMedia('(pointer: coarse)').matches;
+	private luzDe = (hacen: Mesh[], reciben: Mesh[], lado: number, n: number, frente: Vector3 | null = null) => {
+		const A = P.altillo;
+		const bajo: Zona3 = { x0: A.x + 0.5, x1: A.x + A.ancho - 0.4, z0: 0.9, z1: A.y + A.alto - 0.5, y: COTA - 0.29 };
+		const M = P.tabiques[1].x1;
+		const almacen: Zona3 = { x0: 0.3, x1: M - 0.3, z0: P.tabiques[0].y1 + 0.3, z1: P.fondo - 0.3, y: P.techoAlmacen - 0.02 };
+		const local: Zona3 = { x0: 0.3, x1: P.ancho - 0.3, z0: 0.6, z1: P.fondo - 0.4, y: 0.06 };
+		repartir(reciben, lado);
+		return new Horno(this.r, hacen, reciben, lado, n, new Vector3(P.ancho / 2, 1.2, P.fondo / 2), Math.hypot(P.ancho, P.fondo) / 2 + 0.6, [bajo, almacen], local, frente);
+	};
+	/** Lo que hace sombra: todo menos la parte alta de las paredes y el techo, que en la maqueta no están. */
+	private get opacos() {
+		const fuera = new Set<Material>([this.mat.alto, this.mat.techo, this.mat.persiana]);
+		return this.fijos.filter((m) => !fuera.has(m.material as Material));
+	}
+	private hornear() {
+		const muebles = [...this.mallas.values()];
+		this.horno?.tirar();
+		this.horno = this.luzDe([...this.opacos, ...muebles], [...this.fijos, ...muebles], this.movil ? 1536 : 2048, this.movil ? 150 : 280);
+		this.horno.paso(this.movil ? 10 : 24);
+		this.uHorno.value = this.horno.mapa.texture;
+		this.pendiente = true;
+	}
+	/** La luz del mueble que se abre, con todo ya en su sitio final. */
+	private hornearAbierto() {
+		const mias: Mesh[] = [];
+		this.abierto!.a.grupo.traverse((o) => void ((o as Mesh).material === this.matAbierto && mias.push(o as Mesh)));
+		const otros = [...this.mallas].filter(([id]) => id !== this.abierto!.m.id).map(([, x]) => x);
+		const antes = this.hornoAbierto;
+		this.hornoAbierto = this.luzDe([...this.opacos, ...otros, ...mias], mias, 1024, this.movil ? 130 : 260, new Vector3(0, 0, 1).applyQuaternion(this.abierto!.a.grupo.quaternion));
+		this.hornoAbierto.paso(10);
+		this.matAbierto.propios.uHorno.value = this.hornoAbierto.mapa.texture;
+		antes?.tirar();
 		this.pendiente = true;
 	}
 	private soltar(g: Object3D) {
@@ -319,7 +353,7 @@ export class Taller {
 		const igual = forma(d) === forma(this.d);
 		this.d = d;
 		if (igual) return;
-		this.montarMuebles(this.abierto?.m.id ?? null);
+		this.montarMuebles();
 		if (!this.destino) this.explorar({ planta: this.viendoPlanta, resaltados: this.resaltados, quieto: true });
 	}
 
@@ -357,19 +391,60 @@ export class Taller {
 		if (this.tareas.size || this.continuo) this.pendiente = true;
 		if (this.control.enabled) this.control.update();
 		this.latir(ahora / 1000);
+		for (const h of [this.hornoAbierto, this.horno]) {
+			if (!h || h.listo) continue;
+			h.paso(dt > 0.03 ? 2 : 8);
+			this.pendiente = true;
+			break;
+		}
+		// Quieto se ve a toda resolución
+		if (!this.pendiente && !this.tareas.size && this.r.getPixelRatio() < this.nitidez) {
+			this.r.setPixelRatio(this.nitidez);
+			this.redimensionar();
+		}
 		if (!this.pendiente) return;
 		this.pendiente = false;
 		this.despejar();
+		this.com.uCorte.value = this.corte ? Math.max(0, this.corte.en.clone().sub(this.cam.position).dot(this.cam.getWorldDirection(new Vector3()))) * this.corte.k : 0;
+		this.reflejar();
 		this.r.render(this.escena, this.cam);
-		// Si el móvil no llega, menos resolución (nunca menos de 1)
+		// Si el móvil no llega, menos resolución (nunca menos de 1,25)
 		if (this.tareas.size && dt > 0.034) {
-			if (++this.lentos === 24 && this.r.getPixelRatio() > 1) {
-				this.r.setPixelRatio(Math.max(1, this.r.getPixelRatio() * 0.7));
+			if (++this.lentos === 24 && this.r.getPixelRatio() > 1.25) {
+				this.r.setPixelRatio(Math.max(1.25, this.r.getPixelRatio() * 0.75));
 				this.redimensionar();
 				this.lentos = 0;
 			}
 		} else this.lentos = Math.max(0, this.lentos - 1);
 	};
+
+	private espejo = new WebGLRenderTarget(16, 16, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+	private camEspejo = new PerspectiveCamera();
+	/** El taller visto desde debajo del suelo: es lo que se refleja en el hormigón pulido. */
+	private reflejar() {
+		const t = this.r.getDrawingBufferSize(this.com.uPantalla.value);
+		const k = this.movil ? 0.33 : 0.5;
+		this.espejo.setSize(Math.ceil(t.x * k), Math.ceil(t.y * k));
+		this.com.uEspejo.value = null;
+		const c = this.camEspejo;
+		this.cam.updateMatrixWorld();
+		c.matrixAutoUpdate = c.matrixWorldAutoUpdate = false;
+		// Dos simetrías (la del suelo y la de la imagen): así los triángulos siguen mirando hacia fuera
+		c.matrixWorld.makeScale(1, -1, 1).multiply(this.cam.matrixWorld).multiply(new Matrix4().makeScale(-1, 1, 1));
+		c.matrixWorldInverse.copy(c.matrixWorld).invert();
+		c.projectionMatrix.copy(this.cam.projectionMatrix);
+		c.projectionMatrixInverse.copy(this.cam.projectionMatrixInverse);
+		const quitar = [this.etiquetas, this.rastro, this.senales].filter((o) => o.visible);
+		const hay = this.mat.suelo.visible;
+		this.mat.suelo.visible = false;
+		for (const o of quitar) o.visible = false;
+		this.r.setRenderTarget(this.espejo);
+		this.r.render(this.escena, c);
+		this.r.setRenderTarget(null);
+		this.mat.suelo.visible = hay;
+		for (const o of quitar) o.visible = true;
+		this.com.uEspejo.value = this.espejo.texture;
+	}
 
 	private texRastro: CanvasTexture | null = null;
 	/** Lo que se mueve solo: el rastro que fluye, la foto que flota, las chispas y las señales. */
@@ -393,35 +468,27 @@ export class Taller {
 
 	// ─── Capas ───────────────────────────────────────────────────────────────
 
-	private poner(capa: string, v: number) {
-		this.opac[capa] = v;
-		const m = this.mat[capa as keyof typeof this.mat] as MeshStandardMaterial;
-		const t = v < 0.985;
-		if (m.transparent !== t) ((m.transparent = t), (m.needsUpdate = true));
-		m.opacity = v;
-		m.depthWrite = v > 0.6;
-		m.visible = v > 0.012;
+	private estadoCapa: Record<string, [number, number]> = {};
+	/** Cuánto hay de una capa (0 = no está) y cuánta luz le da. */
+	private poner(capa: string, v: number, luz: number) {
+		this.estadoCapa[capa] = [v, luz];
+		const m = this.mat[capa as keyof typeof this.mat];
+		m.propios.uVista.value = v > 0.99 ? 1 : v;
+		m.propios.uBrillo.value = luz;
+		m.visible = v > 0.01;
 		this.pendiente = true;
 	}
-	/** Lleva varias capas a su opacidad a la vez. */
-	private capas(fin: Partial<Record<keyof typeof this.mat | 'aristas', number>>) {
-		const ini = Object.fromEntries(Object.keys(fin).map((c) => [c, c === 'aristas' ? this.aristas.opacity : (this.opac[c] ?? 1)]));
+	/** Lleva varias capas a la vez a [cuánto hay, cuánta luz]. */
+	private capas(fin: Partial<Record<keyof typeof this.mat, [number, number]>>) {
+		const ini = Object.fromEntries(Object.keys(fin).map((c) => [c, this.estadoCapa[c] ?? [1, 1]]));
 		return (k: number) => {
-			for (const [c, v] of Object.entries(fin)) {
-				const x = mezcla(ini[c], v, k);
-				if (c === 'aristas') this.aristas.opacity = x;
-				else this.poner(c, x);
-			}
-			this.planta1.visible = (this.opac.altillo ?? 1) > 0.012 || (this.opac.cosas1 ?? 1) > 0.012;
+			for (const [c, [v, l]] of Object.entries(fin)) this.poner(c, mezcla(ini[c][0], v, k), mezcla(ini[c][1], l, k));
+			this.planta1.visible = (this.estadoCapa.altillo?.[0] ?? 1) > 0.01;
 		};
 	}
-	private luces(hemi: number, sol: number, env: number) {
-		const [a, b, c] = [this.hemi.intensity, this.sol.intensity, this.escena.environmentIntensity];
-		return (k: number) => {
-			this.hemi.intensity = mezcla(a, hemi, k);
-			this.sol.intensity = mezcla(b, sol, k);
-			this.escena.environmentIntensity = mezcla(c, env, k);
-		};
+	/** Todo presente, con la misma luz. */
+	private todo(luz: number, cambios: Partial<Record<keyof typeof this.mat, [number, number]>> = {}) {
+		return { ...(Object.fromEntries(Object.keys(this.mat).map((c) => [c, [1, luz]])) as Record<keyof typeof this.mat, [number, number]>), ...cambios };
 	}
 
 	// ─── Cámara ──────────────────────────────────────────────────────────────
@@ -487,32 +554,38 @@ export class Taller {
 		const v = this.vistaGeneral(this.viendoPlanta);
 		const p = this.viendoPlanta;
 		const buscando = this.resaltados.length > 0;
+		const resto = buscando ? 0.5 : 1;
+		const [abajo, arriba]: [number, number][] = [[1, p === 1 ? 0.3 : resto], [p === 0 ? 0 : 1, resto]];
 		const capas = this.capas({
-			suelo: p === 1 ? 0.25 : 1,
-			bajo: p === 1 ? 0.12 : 1,
-			alto: 0.05,
-			pilar: p === 1 ? 0.5 : 0.35,
-			altillo: p === 0 ? 0.06 : p === 1 ? 1 : 0.9,
-			cosas0: p === 1 ? 0.04 : buscando ? 0.25 : 1,
-			muebles0: p === 1 ? 0.06 : buscando ? 0.35 : 1,
-			cosas1: p === 0 ? 0 : buscando ? 0.25 : 1,
-			muebles1: p === 0 ? 0 : buscando ? 0.35 : 1,
-			persiana: 0.35,
-			aristas: buscando ? 0.35 : 0.1
+			suelo: [1, p === 1 ? 0.3 : 1],
+			bajo: [1, p === 1 ? 0.3 : 1],
+			alto: [0, 1],
+			techo: [0, 1],
+			altillo: [p === 0 ? 0 : 1, 1],
+			baranda: [p === 0 ? 0 : 1, 1],
+			cosas0: abajo,
+			muebles0: abajo,
+			cosas1: arriba,
+			muebles1: arriba,
+			persiana: [1, 1]
 		});
 		this.senalar();
 		this.rotular();
-		const luces = this.luces(1.7, 1.5, 0.35);
-		if (!cambia && o.quieto) return (capas(1), luces(1));
+		if (!cambia && o.quieto) return capas(1);
 		this.control.enabled = false;
 		const vuelo = this.volarA(v.pos, v.mira);
-		void this.anima(this.reducido || !this.yaPinto ? 0 : 900, (k) => (capas(k), luces(k), vuelo(k))).then((ok) => ok && this.soltarCamara());
+		void this.anima(this.reducido || !this.yaPinto ? 0 : 900, (k) => (capas(k), vuelo(k))).then((ok) => ok && this.soltarCamara());
 		this.yaPinto = true;
 	}
 	private yaPinto = false;
 
+	/** Los muebles que estaban encendidos, como los demás. */
+	private apagarSenalados() {
+		for (const m of this.mallas.values()) m.material = m.userData.planta ? this.mat.muebles1 : this.mat.muebles0;
+	}
 	private senalar() {
 		this.soltar(this.senales);
+		this.apagarSenalados();
 		for (const id of this.resaltados) {
 			const m = this.d.muebles.find((x) => x.id === id);
 			if (!m) continue;
@@ -522,11 +595,9 @@ export class Taller {
 			const haz = this.haz(0.16, 3.4);
 			haz.position.set(c.x, c.y + H, c.z);
 			haz.userData.pulso = true;
-			const l = new Lote();
-			l.en(c.x, c.y, c.z, this.mirada(m), () => mueblePlegado(l, m));
-			const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: this.acento, emissiveIntensity: 0.4 });
-			mat.userData.propio = true;
-			this.senales.add(haz, l.malla(mat, false));
+			this.senales.add(haz);
+			const malla = this.mallas.get(id);
+			if (malla) malla.material = this.matSenalado;
 		}
 	}
 	/** Un haz de luz hacia arriba que se deshace. */
@@ -648,6 +719,7 @@ export class Taller {
 		this.soltar(this.senales);
 		this.soltar(this.etiquetas);
 		this.resaltados = [];
+		this.apagarSenalados();
 		this.destino = { muebleId: p.cosa.muebleId, zonaId: p.cosa.zonaId ?? null };
 		if (this.reducido || p.ruta.length < 2) return void this.llegar(i, true);
 		// Otra cosa del mismo mueble: sin salir de él
@@ -668,15 +740,13 @@ export class Taller {
 			this.alFase('maqueta', i);
 			const v = this.vistaGeneral(null);
 			this.camara(v.pos, v.mira);
-			this.capas({ suelo: 1, bajo: 1, alto: 0.05, pilar: 0.35, altillo: 0.9, cosas0: 1, cosas1: 1, muebles0: 1, muebles1: 1, persiana: 1, aristas: 0 })(1);
+			this.capas(this.todo(1, { alto: [0, 1], techo: [0, 1] }))(1);
 			this.persiana.scale.y = 1;
-			this.sombras();
 			// Un barrido de luz recorre el taller y se detiene donde está
 			const obj = this.punto(p.cosa);
-			const barrido = this.plano();
-			this.senales.add(barrido);
-			const luces = this.luces(1.1, 0.8, 0.25);
-			const capas = this.capas({ cosas0: 0.2, cosas1: 0.2, muebles0: 0.3, muebles1: 0.3, altillo: planta ? 0.8 : 0.16, bajo: 0.7, aristas: 0.75 });
+			const barrido = this.com.uBarrido.value;
+			const quita: [number, number] = [planta ? 1 : 0, 0.4];
+			const capas = this.capas(this.todo(0.4, { alto: [0, 1], techo: [0, 1], altillo: quita, baranda: quita, cosas1: quita, muebles1: quita }));
 			const [z0, z1] = [-0.4, P.fondo + 1];
 			const haz = this.haz(0.2, 5);
 			haz.position.copy(obj);
@@ -686,18 +756,16 @@ export class Taller {
 			const eje = new Vector3(0, 1, 0);
 			if (
 				!(await this.anima(1500 * prisa, (k) => {
-					luces(Math.min(1, k * 2));
 					capas(Math.min(1, k * 1.6));
-					barrido.position.z = mezcla(z0, z1, k);
-					(barrido.material as MeshBasicMaterial).opacity = 0.5 * Math.sin(Math.PI * k);
-					const pasado = limitar((barrido.position.z - obj.z) * 1.2, 0, 1);
+					barrido.set(mezcla(z0, z1, k), 5 * Math.sin(Math.PI * k));
+					const pasado = limitar((barrido.x - obj.z) * 1.2, 0, 1);
 					haz.scale.y = Math.max(0.001, salida(pasado));
 					this.camara(v.mira.clone().add(giro.clone().applyAxisAngle(eje, k * 0.16)), v.mira);
 				}))
 			)
 				return;
 			if (!(await this.espera(320 * prisa))) return;
-		} else this.capas({ alto: 0.05, aristas: 0.4 })(1);
+		}
 
 		// Cae a la altura de los ojos, detrás de la luz, y la sigue
 		this.alFase('vuelo', i);
@@ -707,14 +775,12 @@ export class Taller {
 		const ojos = 1.62;
 		const guia = new Camino([atras, ...camino.pts]);
 		const previo = guia.largo - camino.largo;
-		const dentro = this.capas({ suelo: 1, bajo: 1, alto: 1, pilar: 1, altillo: 1, cosas0: 1, cosas1: 1, muebles0: 1, muebles1: 1, aristas: 0, persiana: 1 });
-		const luzDentro = this.luces(1.7, 1.4, 0.35);
+		const dentro = this.capas(this.todo(1));
 		const bajada = this.volarA(new Vector3(atras.x, atras.y + ojos, atras.z), new Vector3(sig.x, sig.y + 1.1, sig.z), desdeLaCalle ? 1.2 : 0.2);
 		if (
 			!(await this.anima((desdeLaCalle ? 1250 : 700) * prisa, (k) => {
 				bajada(k);
 				dentro(limitar((k - 0.45) / 0.5, 0, 1));
-				luzDentro(k);
 				if (desdeLaCalle) this.persiana.scale.y = Math.max(0.04, 1 - salida(limitar((k - 0.35) / 0.65, 0, 1)));
 				for (const s of this.senales.children) ((s as Mesh).material as MeshBasicMaterial).opacity *= 0.9;
 			}))
@@ -762,26 +828,10 @@ export class Taller {
 		const z = this.d.zonas.find((x) => x.id === c.zonaId);
 		return z ? new Vector3(z.x + z.ancho / 2, z.planta * COTA, z.y + z.alto / 2) : new Vector3(3.6, 0, 8);
 	}
-	private plano() {
-		const c = document.createElement('canvas');
-		c.width = 4;
-		c.height = 64;
-		const x = c.getContext('2d')!;
-		const g = x.createLinearGradient(0, 0, 0, 64);
-		g.addColorStop(0, 'rgba(255,255,255,0)');
-		g.addColorStop(0.85, 'rgba(255,255,255,.25)');
-		g.addColorStop(1, 'rgba(255,255,255,1)');
-		x.fillStyle = g;
-		x.fillRect(0, 0, 4, 64);
-		const m = new MeshBasicMaterial({ map: propia(c), color: this.acento, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false });
-		m.userData.propio = true;
-		const p = new Mesh(new PlaneGeometry(P.ancho + 0.2, 4.2), m);
-		p.position.set(P.ancho / 2, 2.1, 0);
-		return p;
-	}
 	private iluminar(x: number, y: number, z: number) {
 		this.cometa.position.set(x, y, z);
-		this.cometa.scale.setScalar(0.4);
+		this.cometa.scale.setScalar(0.3);
+		this.com.uLuz.value.set(x, y, z, 1.6);
 	}
 
 	/** La cinta de luz del suelo. */
@@ -846,15 +896,13 @@ export class Taller {
 	/** Guarda lo que hubiera abierto y vuelve a juntar los muebles. */
 	private recoger() {
 		this.quitarHeroe();
+		this.corte = null;
+		this.com.uLuz.value.w = 0;
+		this.com.uBarrido.value.y = 0;
 		this.cometa.visible = false;
 		this.soltar(this.rastro);
 		this.persiana.scale.y = 1;
-		if (!this.abierto) return;
-		this.soltar(this.abierto.a.grupo);
-		this.soltar(this.abierto.extra);
-		this.escena.remove(this.abierto.a.grupo);
-		this.abierto = null;
-		this.montarMuebles();
+		this.recogerAbierto();
 	}
 	private quitarHeroe() {
 		this.continuo = 0;
@@ -879,21 +927,14 @@ export class Taller {
 		}
 		this.rastroHasta(1);
 		this.alFase('llegada', i);
-		const cristal = this.capas({
-			suelo: planta ? 0.12 : 0.85,
-			bajo: 0.1,
-			alto: 0.02,
-			pilar: 0.08,
-			altillo: planta ? 0.8 : 0.03,
-			cosas0: planta ? 0.02 : 0.1,
-			cosas1: planta ? 0.14 : 0.015,
-			muebles0: planta ? 0.02 : 0.1,
-			muebles1: planta ? 0.12 : 0.015,
-			persiana: 0.1,
-			aristas: 0.16
-		});
-		const luces = this.luces(1.6, 1.3, 0.35);
+		// Lo demás baja la luz; lo que quede por delante del mueble se corta (el suelo que se pisa, no)
+		const encima: [number, number] = [planta ? 1 : 0, 0.5];
+		this.mat.altillo.propios.uCortable.value = planta ? 0 : 1;
+		const cristal = this.capas(this.todo(0.5, { suelo: [1, 0.62], bajo: [1, 0.62], alto: [1, 0.62], techo: [0, 0.5], altillo: planta ? [1, 0.62] : encima, baranda: encima, cosas1: encima, muebles1: encima }));
+		const cortar = (en: Vector3) => (this.corte = { en, k: deGolpe ? 1 : 0 });
 		const apagar = (k: number) => {
+			if (this.corte) this.corte.k = k;
+			this.com.uLuz.value.w = Math.min(this.com.uLuz.value.w, 1.6 * (1 - k));
 			this.cometa.scale.setScalar(0.4 * (1 - k) + 0.001);
 			const cinta = this.rastro.children[0] as Mesh | undefined;
 			if (cinta) (cinta.material as MeshBasicMaterial).opacity = mezcla(1, 0.4, k);
@@ -912,8 +953,9 @@ export class Taller {
 				s.userData.pulso = true;
 				this.senales.add(s);
 			}
+			cortar(new Vector3(o.x - 1, o.y + 1, o.z - 1.1));
 			const vuelo = this.volarA(new Vector3(o.x - 2.4, o.y + 3.2, o.z - 2.8), new Vector3(o.x, o.y + 0.7, o.z));
-			if (!(await this.anima(ms(1000), (k) => (vuelo(k), cristal(k), luces(k), apagar(k))))) return;
+			if (!(await this.anima(ms(1000), (k) => (vuelo(k), cristal(k), apagar(k))))) return;
 			await this.sacarFoto(c, o.clone().setY(o.y + 0.02), o.clone().setY(o.y + 1.15), 0.42, ms(700));
 			return this.terminar(i);
 		}
@@ -935,7 +977,8 @@ export class Taller {
 			const resto = new Group();
 			a.grupo.add(resto);
 			this.abierto = { m, a, extra, resto };
-			this.montarMuebles(m.id);
+			const cerrado = this.mallas.get(m.id);
+			if (cerrado) cerrado.visible = false;
 		}
 		const ab = this.abierto!;
 		ab.a.grupo.updateMatrixWorld(true);
@@ -954,8 +997,10 @@ export class Taller {
 
 		// Encuadre: de frente y un poco desde arriba (más, cuanto más hondo es lo que hay que ver)
 		const sale = cajon ? ab.a.recorrido : r.modo === 'balda' && nivel !== 0 ? 0.12 : 0;
+		const cen0 = ab.a.grupo.position;
 		const sitio = ab.a.grupo.localToWorld(destinoLocal.clone().add(new Vector3(0, 0, sale)));
 		const frente = new Vector3(0, 0, 1).applyQuaternion(ab.a.grupo.quaternion);
+		cortar(cen0.clone().addScaledVector(frente, m.fondo / 2 + ab.a.recorrido + 0.32).setY(cen0.y + H / 2));
 		const lado = new Vector3(1, 0, 0).applyQuaternion(ab.a.grupo.quaternion);
 		const fotoLado = limitar(W * 0.42, 0.3, 0.42);
 		// La ficha, sin tapar lo que hay: encima de cajones y cestas; en una balda alta, colgando por delante de ella
@@ -974,8 +1019,16 @@ export class Taller {
 		const mira = new Vector3(sitio.x, 0, sitio.z).lerp(new Vector3(ab.a.grupo.position.x, 0, ab.a.grupo.position.z), 0.6).setY((baseY + arriba) / 2 + altoVer * (this.alargada ? 0.09 : 0.05));
 		const pos = mira.clone().addScaledVector(frente, dist * Math.cos(picado)).addScaledVector(lado, dist * 0.16);
 		pos.y += dist * Math.sin(picado);
+		// La luz se calcula con el cajón ya fuera y las puertas abiertas; luego se cierran y se abren a la vista
+		const ahora = { z: [...ab.a.cajones.values()].map((g) => g.position.z), g: ab.a.puertas.map((q) => q.hoja.rotation.y) };
+		for (const [n, g] of ab.a.cajones) g.position.z = n === nivel ? ab.a.recorrido : 0;
+		for (const q of ab.a.puertas) q.hoja.rotation.y = conPuertas.includes(q) ? q.signo * 1.95 : 0;
+		ab.a.grupo.updateMatrixWorld(true);
+		this.hornearAbierto();
+		[...ab.a.cajones.values()].forEach((g, j) => (g.position.z = ahora.z[j]));
+		ab.a.puertas.forEach((q, j) => (q.hoja.rotation.y = ahora.g[j]));
 		const vuelo = this.volarA(pos, mira, reusa ? 0 : 0.15);
-		if (!(await this.anima(ms(reusa ? 650 : 1050), (k) => (vuelo(k), cristal(k), luces(k), apagar(k))))) return;
+		if (!(await this.anima(ms(reusa ? 650 : 1050), (k) => (vuelo(k), cristal(k), apagar(k))))) return;
 		this.cometa.visible = false;
 
 		// Abrir (y cerrar el que estuviera abierto)
@@ -996,13 +1049,13 @@ export class Taller {
 			))
 		)
 			return;
-		this.sombras();
 		await this.sacarFoto(c, sitio, fotoEn, fotoLado, ms(820));
 		this.terminar(i);
 	}
-	private matAbierto = this.std(0.42, 0.2);
 	private recogerAbierto() {
 		if (!this.abierto) return;
+		const cerrado = this.mallas.get(this.abierto.m.id);
+		if (cerrado) cerrado.visible = true;
 		this.soltar(this.abierto.extra);
 		this.soltar(this.abierto.a.grupo);
 		this.escena.remove(this.abierto.a.grupo);
@@ -1039,6 +1092,87 @@ export class Taller {
 			this.fotos.set(url, t);
 		}
 		return t;
+	}
+	/** La herramienta suelta, recortada: la foto en varias capas para que tenga canto, y su sombra pegada al fondo. */
+	private pieza(lado: number, x: Cosa, tumbada: boolean, buscada: boolean) {
+		const g = new Group();
+		void this.foto(x.portada, true).then((t) => {
+			if (!this.vivo || !g.parent) return;
+			this.pendiente = true;
+			if (!t) {
+				const f = this.ficha(lado * 0.8, null, x.nombre, false);
+				f.position.z = 0.006;
+				return void g.add(f);
+			}
+			const im = t.image as { width: number; height: number };
+			const k = lado / Math.max(im.width, im.height);
+			const plano = new PlaneGeometry(im.width * k, im.height * k);
+			if (tumbada) {
+				const s = new Mesh(plano, this.silueta(t, '#000000', 0.62, 3.2));
+				s.position.set(lado * 0.02, -lado * 0.025, 0.001);
+				s.scale.setScalar(1.05);
+				g.add(s);
+			}
+			if (buscada) {
+				// Su hueco en la espuma, encendido: la pieza está arriba
+				const s = new Mesh(plano.clone(), this.silueta(t, `#${this.acento.getHexString()}`, 0.95, 0));
+				s.position.z = 0.003;
+				return void g.add(s);
+			}
+			const n = 6;
+			const mat = new MeshBasicMaterial({ map: t, alphaTest: 0.4, alphaToCoverage: true, side: DoubleSide });
+			mat.userData.propio = true;
+			const m = new InstancedMesh(tumbada ? plano.clone() : plano, mat, n);
+			const canto = Math.min(0.014, lado * 0.09);
+			for (let i = 0; i < n; i++) {
+				m.setMatrixAt(i, new Matrix4().makeTranslation(0, 0, 0.002 + (canto * i) / (n - 1)));
+				m.setColorAt(i, new Color().setScalar(i === n - 1 ? 0.96 : 0.22 + 0.3 * (i / n)));
+			}
+			g.add(m);
+		});
+		return g;
+	}
+	/** Lo que se busca, en el aire y a buen tamaño: la propia pieza, con un resplandor detrás que la separa del fondo. */
+	private flotante(lado: number, x: Cosa) {
+		const g = new Group();
+		void this.foto(x.portada, false).then((t) => {
+			if (!this.vivo || !g.parent) return;
+			this.pendiente = true;
+			if (!t) return void g.add(this.ficha(lado * 0.8, null, x.nombre, true));
+			const im = t.image as { width: number; height: number };
+			const k = lado / Math.max(im.width, im.height);
+			const plano = new PlaneGeometry(im.width * k, im.height * k);
+			const nivel = Math.log2(Math.max(im.width, im.height) / 480);
+			for (const [borrosa, escala, color, op] of [[5 + nivel, 1.3, '#ffffff', 0.75], [2.6 + nivel, 1.05, `#${this.acento.getHexString()}`, 0.95]] as const) {
+				const s = new Mesh(plano.clone(), this.silueta(t, color, op, borrosa));
+				s.scale.setScalar(escala);
+				s.position.z = -0.012 * escala;
+				s.renderOrder = 1;
+				g.add(s);
+			}
+			const mat = new MeshBasicMaterial({ map: t, transparent: true, side: DoubleSide, toneMapped: false });
+			mat.userData.propio = true;
+			const p = new Mesh(plano, mat);
+			p.renderOrder = 2;
+			g.add(p);
+		});
+		return g;
+	}
+	/** La forma de una foto recortada, de un solo color y más o menos borrosa. */
+	private silueta(map: Texture, color: string, opacity: number, borrosa: number) {
+		const m = new MeshBasicMaterial({ map, color, opacity, transparent: true, depthWrite: false, side: DoubleSide });
+		m.userData.propio = true;
+		m.customProgramCacheKey = () => `silueta${borrosa}`;
+		m.onBeforeCompile = (s) => (s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `diffuseColor.a*=texture2D(map,vMapUv,${borrosa.toFixed(1)}).a;${borrosa > 4 ? 'vec2 bo=min(vMapUv,1.-vMapUv); diffuseColor.a*=smoothstep(0.,.25,min(bo.x,bo.y));' : ''}`));
+		return m;
+	}
+	/** Sombra redonda bajo lo que está de pie. */
+	private pisada(w: number, d: number) {
+		const m = new MeshBasicMaterial({ map: this.halo, color: '#000000', opacity: 0.6, transparent: true, depthWrite: false });
+		m.userData.propio = true;
+		const p = new Mesh(new PlaneGeometry(w, d), m);
+		p.rotation.x = -Math.PI / 2;
+		return p;
 	}
 	/** Una ficha clara con la foto (las herramientas negras no se verían sobre un fondo oscuro). */
 	private ficha(lado: number, clave: string | null | undefined, nombre: string, grande: boolean) {
@@ -1112,8 +1246,8 @@ export class Taller {
 				const x = p ? r.x - r.w / 2 + (p.columna - 1 + p.ancho / 2) * cw : r.x - r.w / 2 + ((i + 0.5) * r.w) / cajas.length;
 				const y = r.y + (p ? p.piso * uh : 0);
 				const es = c.id === buscada?.contenedorId;
-				const l = new Lote();
-				l.caja(w, h, r.d * 0.82, x, y + h / 2, r.z, es ? '#d99a1c' : '#5d666e').caja(w + 0.006, 0.012, r.d * 0.82 + 0.006, x, y + h - 0.01, r.z, es ? '#ffc74d' : '#79838c');
+				const l = new Lote().de('goma').canto(0.012);
+				l.caja(w, h, r.d * 0.82, x, y + h / 2, r.z, es ? '#f0a814' : '#5d666e').caja(w + 0.006, 0.012, r.d * 0.82 + 0.006, x, y + h - 0.01, r.z, es ? '#ffc74d' : '#79838c');
 				g.add(l.malla(this.matAbierto));
 				const t = this.cartel(c.nombre || c.letra, w * 0.86, Math.min(h * 0.55, 0.09), es);
 				t.position.set(x, y + h * 0.48, r.z + r.d * 0.41 + 0.004);
@@ -1135,10 +1269,9 @@ export class Taller {
 					const h = huecos[i];
 					const es = x.id === buscada?.id;
 					if (es) en = new Vector3(h.x, r.y + 0.03, h.z);
-					const f = this.ficha(lado, x.portada, x.nombre, false);
+					const f = this.pieza(lado, x, true, es);
 					f.rotation.x = -Math.PI / 2;
-					f.position.set(h.x, r.y + 0.014, h.z);
-					if (es) this.hueco(f, lado);
+					f.position.set(h.x, r.y + 0.012, h.z);
 					g.add(f);
 				});
 			} else {
@@ -1155,23 +1288,19 @@ export class Taller {
 					const es = x.id === buscada?.id;
 					if (es) en = new Vector3(px, r.y, z);
 					if (cajas.length && !es) return;
-					const f = this.ficha(lado, x.portada, x.nombre, false);
+					const f = this.pieza(lado, x, false, es);
 					f.position.set(limitar(px, r.x - r.w / 2 + lado / 2, r.x + r.w / 2 - lado / 2), r.y + lado / 2 + 0.004, z);
 					f.rotation.x = r.modo === 'panel' ? 0 : -0.12;
-					if (es) this.hueco(f, lado);
+					if (r.modo !== 'panel') {
+						const s = this.pisada(lado * 1.05, 0.09);
+						s.position.set(f.position.x, r.y + 0.003, z);
+						g.add(s);
+					}
 					g.add(f);
 				});
 			}
 		}
 		return en;
-	}
-	/** Donde estaba lo que se busca queda su silueta encendida (como en una bandeja de espuma). */
-	private hueco(f: Group, lado: number) {
-		const mat = new MeshBasicMaterial({ color: this.acento, transparent: true, opacity: 0.4, toneMapped: false, side: DoubleSide, depthWrite: false });
-		mat.userData.propio = true;
-		const p = new Mesh(new PlaneGeometry(lado, lado), mat);
-		p.position.z = 0.004;
-		f.add(p);
 	}
 	private cartel(texto: string, w: number, h: number, es: boolean) {
 		const c = document.createElement('canvas');
@@ -1196,7 +1325,7 @@ export class Taller {
 		const g = new Group();
 		this.escena.add(g);
 		this.heroe = g;
-		g.add(this.ficha(lado, c.portada, c.nombre, true));
+		g.add(this.flotante(lado, c));
 		const haz = this.haz(lado * 0.42, Math.max(0.12, hasta.y - desde.y));
 		haz.visible = hasta.y > desde.y;
 		haz.position.copy(desde);
@@ -1224,7 +1353,7 @@ export class Taller {
 				g.position.lerpVectors(desde, hasta, k);
 				g.userData.y = g.position.y;
 				g.scale.setScalar(Math.max(0.02, k));
-				(haz.material as MeshBasicMaterial).opacity = 0.22 * Math.min(1, k * 1.4);
+				(haz.material as MeshBasicMaterial).opacity = 0.09 * Math.min(1, k * 1.4);
 			},
 			rebote
 		);
@@ -1254,11 +1383,12 @@ export class Taller {
 		this.limpiar.push(() => ro.disconnect(), () => this.lienzo.removeEventListener('pointerdown', d), () => this.lienzo.removeEventListener('pointerup', u), () => this.lienzo.removeEventListener('webglcontextlost', perdido));
 	}
 	private primera = true;
+	private nitidez = Math.min(window.devicePixelRatio || 1, 2);
 	redimensionar() {
 		const p = this.lienzo.parentElement ?? this.lienzo;
 		const [w, h] = [p.clientWidth, p.clientHeight];
 		if (!w || !h) return;
-		if (this.primera) (this.r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)), (this.primera = false));
+		if (this.primera) (this.r.setPixelRatio(this.nitidez), (this.primera = false));
 		this.r.setSize(w, h, false);
 		this.cam.aspect = w / h;
 		this.cam.fov = this.alargada ? 58 : 44;
@@ -1277,6 +1407,10 @@ export class Taller {
 			for (const x of [m.material].flat()) (x as Material | undefined)?.dispose?.();
 		});
 		for (const t of this.fotos.values()) void t.then((x) => x?.dispose());
+		this.espejo.dispose();
+		this.horno?.tirar();
+		this.hornoAbierto?.tirar();
+		this.com.uTexturas.value?.dispose();
 		this.escena.environment?.dispose();
 		this.r.dispose();
 		this.r.forceContextLoss();

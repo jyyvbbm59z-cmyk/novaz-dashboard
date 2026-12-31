@@ -3,7 +3,7 @@
 import { conCajones, esRaskog, frenteDeMueble } from '@novaz/core';
 import type { Mueble } from '@novaz/core/schema';
 import { Group, type Material } from 'three';
-import { Lote, tono } from './piezas';
+import { ACERO as METAL, Lote, tono, type Capa } from './piezas';
 
 /** El sitio de un nivel por dentro: centro en x, base en y, centro en z. */
 export interface Ranura {
@@ -26,7 +26,6 @@ export interface MuebleAbrible {
 	recorrido: number;
 }
 
-const METAL = '#c9cdd1';
 const OSCURO = '#24282c';
 const MADERA = '#c9965a';
 const PIEL: Record<string, string> = {
@@ -46,6 +45,8 @@ const PIEL: Record<string, string> = {
 	compresor: '#9c2f24'
 };
 const POR_TIPO: Record<string, string> = { estanteria: '#7b8085', armario: '#aeb4ba', cajonera: '#3a5f86', panel: '#3a3f44', banco: '#c9a173', carro: '#94201d', equipo: '#8a9097', otro: '#8d8577' };
+/** De qué son. */
+const DE: Partial<Record<string, Capa>> = { banco: 'madera', banco_claro: 'madera', mesa: 'madera', soldadura: 'chapa' };
 export const colorMueble = (m: Pick<Mueble, 'modelo' | 'tipo'>) => PIEL[m.modelo ?? ''] ?? POR_TIPO[m.tipo] ?? '#8d8577';
 
 const T = 0.018; // grosor de chapa
@@ -78,17 +79,24 @@ export function ranuras(m: Mueble): Map<number, Ranura> {
 
 /** Rueda con su horquilla. */
 function ruedas(l: Lote, W: number, D: number, r: number) {
-	for (const a of [-1, 1]) for (const b of [-1, 1]) l.cil(r, 0.035, 'x', a * (W / 2 - 0.07), r, b * (D / 2 - 0.07), '#17191b').caja(0.05, 0.03, 0.05, a * (W / 2 - 0.07), r * 2, b * (D / 2 - 0.07), METAL);
+	for (const a of [-1, 1])
+		for (const b of [-1, 1]) {
+			const [x, z] = [a * (W / 2 - 0.07), b * (D / 2 - 0.07)];
+			l.de('goma').cil(r, 0.034, 'x', x, r, z, '#1b1d1f').de('chapa').cil(r * 0.55, 0.038, 'x', x, r, z, '#8f959a').cil(r * 0.16, 0.052, 'x', x, r, z, METAL);
+			for (const s of [-1, 1]) l.caja(0.004, r * 1.25, r * 0.9, x + s * 0.022, r * 1.45, z, METAL);
+			l.caja(r * 1.5, 0.006, r * 1.5, x, r * 2.08, z, METAL);
+		}
 }
 function frenteCajon(l: Lote, w: number, h: number, x: number, y: number, z: number, color: string) {
-	l.caja(w - 0.008, h - 0.008, T, x, y, z, color);
-	l.caja(w - 0.008, 0.012, 0.006, x, y + h / 2 - 0.012, z + T / 2 + 0.002, tono(color, 0.55));
-	const tw = Math.min(w * 0.7, 0.5);
-	l.caja(tw, 0.016, 0.014, x, y + h / 2 - 0.03, z + 0.022, METAL);
+	// Chapa con el tirador de aluminio corrido arriba, como los de verdad, y su sombra debajo
+	const b = Math.min(0.026, h * 0.3);
+	l.de('chapa').caja(w - 0.007, h - b - 0.006, T, x, y - b / 2, z, color);
+	l.caja(w - 0.007, b, 0.006, x, y + h / 2 - b / 2 - 0.002, z - 0.006, '#101214');
+	l.caja(w - 0.01, b * 0.42, 0.024, x, y + h / 2 - b * 0.3, z + 0.006, METAL).caja(w - 0.01, b * 0.8, 0.004, x, y + h / 2 - b * 0.5, z + 0.017, METAL);
 }
 /** La bandeja de un cajón (o la cesta de un Råskog), vista por dentro. */
 function bandeja(l: Lote, r: Ranura, color: string, alta: number) {
-	l.caja(r.w, 0.008, r.d, r.x, r.y + 0.004, r.z, tono(color, 0.8));
+	l.de('espuma').caja(r.w - 0.012, 0.01, r.d - 0.012, r.x, r.y + 0.006, r.z, '#a3a9ae').de('chapa');
 	for (const a of [-1, 1]) l.caja(0.008, alta, r.d, r.x + (a * (r.w - 0.008)) / 2, r.y + alta / 2, r.z, color);
 	l.caja(r.w, alta, 0.008, r.x, r.y + alta / 2, r.z - r.d / 2 + 0.004, color);
 }
@@ -100,6 +108,7 @@ function estructura(l: Lote, m: Mueble, abierto: boolean) {
 	const color = colorMueble(m);
 	const rs = ranuras(m);
 
+	l.de('chapa');
 	if (m.modelo === 'compresor') {
 		const r = Math.min(D * 0.48, H * 0.3);
 		l.cil(r, W * 0.95, 'x', 0, r + 0.06, 0, color);
@@ -120,10 +129,10 @@ function estructura(l: Lote, m: Mueble, abierto: boolean) {
 	if (m.tipo === 'banco') {
 		const soldadura = m.modelo === 'soldadura';
 		const pata = soldadura ? 0.08 : 0.06;
-		l.caja(W, 0.05, D, 0, H - 0.025, 0, color);
+		l.de(DE[m.modelo ?? ''] ?? 'madera').caja(W, 0.05, D, 0, H - 0.025, 0, color).de('chapa');
 		if (soldadura) for (let x = -W / 2 + 0.1; x < W / 2; x += 0.1) l.caja(0.012, 0.002, D - 0.04, x, H + 0.001, 0, '#3a3f44');
 		for (const a of [-1, 1]) for (const b of [-1, 1]) l.caja(pata, H - 0.05, pata, a * (W / 2 - 0.05), (H - 0.05) / 2, b * (D / 2 - 0.05), '#3b4045');
-		if (bancoDeBaldas(m)) for (const [n, r] of rs) if (n > 1) l.caja(W - 0.1, 0.025, D - 0.12, 0, r.y - 0.0125, 0, soldadura ? '#2f3337' : tono(color, 0.8));
+		if (bancoDeBaldas(m)) for (const [n, r] of rs) if (n > 1) l.de(soldadura ? 'chapa' : 'madera').caja(W - 0.1, 0.025, D - 0.12, 0, r.y - 0.0125, 0, soldadura ? '#2f3337' : tono(color, 0.8));
 		return;
 	}
 	if (m.tipo === 'estanteria') {
@@ -133,7 +142,7 @@ function estructura(l: Lote, m: Mueble, abierto: boolean) {
 		const alturas = [H - 0.02, ...huecos.filter((h) => !h.encima).map((h) => H - h.y - h.h)];
 		for (const y of alturas) {
 			if (rack) for (const b of [-1, 1]) l.caja(W - 0.1, 0.06, 0.03, 0, y - 0.015, b * (D / 2 - 0.018), color);
-			l.caja(W - 0.006, 0.018, D - (rack ? 0.07 : 0.006), 0, y + 0.004, 0, rack ? '#cdb48a' : color);
+			l.de(rack ? 'madera' : 'chapa').caja(W - 0.006, 0.018, D - (rack ? 0.07 : 0.006), 0, y + 0.004, 0, rack ? '#cdb48a' : color).de('chapa');
 		}
 		return;
 	}
@@ -154,7 +163,7 @@ function estructura(l: Lote, m: Mueble, abierto: boolean) {
 		const encimera = H - hueco.y - hueco.h;
 		const base = H - alto.y - alto.h;
 		l.caja(W - 0.006, H - base, D * FONDO_ALTO, 0, (H + base) / 2, -D * 0.15, color).caja(W * 0.3, 0.018, 0.012, 0, base + 0.05, D * 0.2 + 0.008, METAL);
-		l.caja(W, base - encimera, 0.02, 0, (base + encimera) / 2, -D / 2 + 0.01, '#33383c').caja(W, 0.035, D + 0.01, 0, encimera - 0.0175, 0, MADERA);
+		l.caja(W, base - encimera, 0.02, 0, (base + encimera) / 2, -D / 2 + 0.01, '#33383c').de('madera').caja(W, 0.035, D + 0.01, 0, encimera - 0.0175, 0, MADERA).de('chapa');
 		const b = encimera - 0.035;
 		if (abierto) {
 			for (const a of [-1, 1]) l.caja(T, b, D, a * (W / 2 - T / 2), b / 2, 0, color);
@@ -182,7 +191,12 @@ function estructura(l: Lote, m: Mueble, abierto: boolean) {
 		l.caja(W, T, D, 0, H - T / 2, 0, tono(color, 0.8)).caja(W, T, D, 0, pie + T / 2, 0, tono(color, 0.7));
 		for (const [n, r] of rs) if (n > 0 && r.modo === 'balda') l.caja(r.w + 0.02, T, r.d + 0.02, r.x, r.y - T / 2, r.z, tono(color, 0.85));
 	} else l.caja(W - 0.004, cuerpo, D - T, 0, pie + cuerpo / 2, -T / 2, tono(color, 0.75));
-	if (carro) l.caja(W + 0.01, 0.02, D + 0.01, 0, H - 0.005, 0, '#30353a');
+	if (carro) {
+		// Bandeja de arriba con su alfombrilla, y cantoneras
+		l.de('goma').caja(W - 0.03, 0.008, D - 0.03, 0, H + 0.002, 0, '#2a2d30');
+		for (const a of [-1, 1]) l.caja(0.022, 0.026, D + 0.012, a * (W / 2 - 0.005), H - 0.002, 0, '#1c1e20').caja(W + 0.012, 0.026, 0.022, 0, H - 0.002, a * (D / 2 - 0.005), '#1c1e20');
+		l.de('chapa').cil(0.009, 0.012, 'z', W / 2 - 0.05, H - 0.03, D / 2 + 0.004, METAL);
+	}
 	for (const h of huecos) if (h.aparte) l.caja(W + 0.012, 0.03, D + 0.012, 0, H - h.y + 0.02, 0, '#30353a');
 }
 
@@ -212,7 +226,7 @@ function hoja(l: Lote, m: Mueble, lado: number, alto: { desde: number; hasta: nu
 	const h = alto.hasta - alto.desde;
 	const y = (alto.hasta + alto.desde) / 2;
 	const color = colorMueble(m);
-	l.caja(W / 2 - 0.006, h, T, x, y, z, color).caja(0.018, Math.min(0.18, h * 0.3), 0.022, x - lado * (W / 4 - 0.04), y + h * 0.05, z + 0.018, METAL);
+	l.de('chapa').caja(W / 2 - 0.006, h, T, x, y, z, color).cil(0.007, Math.min(0.2, h * 0.32), 'y', x - lado * (W / 4 - 0.04), y + h * 0.05, z + 0.036, METAL);
 }
 
 /** El mueble cerrado, metido en un lote (así todos los de una planta son una sola malla). */
@@ -239,7 +253,7 @@ export function muebleAbrible(m: Mueble, material: Material): MuebleAbrible {
 			const r = rs.get(h.nivel)!;
 			const l = new Lote();
 			frenteCajon(l, h.w, h.h, h.x + h.w / 2 - W / 2, H - h.y - h.h / 2, D / 2 - T / 2, color);
-			bandeja(l, r, '#9aa0a6', Math.min(r.h * 0.75, 0.16));
+			bandeja(l, r, '#8b9197', Math.min(r.h * 0.75, 0.16));
 			const g = new Group();
 			g.add(l.malla(material));
 			grupo.add(g);

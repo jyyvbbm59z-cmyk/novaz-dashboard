@@ -8,7 +8,9 @@ Qué ha cambiado en novaz, contado para quien lo usa. El detalle técnico está 
 
 ## Sin publicar
 
-- Nada por ahora.
+- **El taller en 3D, realista**: hormigón pulido que refleja, madera con veta, chapa pintada y aluminio. La luz está calculada, con sombras suaves y de contacto.
+- Las herramientas salen recortadas, tumbadas en su cajón o de pie en su balda, sin tarjetas blancas. La que buscas deja su hueco encendido y flota delante.
+- Lo que tapa el mueble al que vas se aparta y lo demás baja la luz, en vez de volverse todo de cristal.
 
 ## Mejoras pendientes
 
