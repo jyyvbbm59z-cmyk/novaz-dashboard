@@ -3,7 +3,7 @@
 	// el plano entero con el mueble señalado → una luz sale de la persiana y recorre el camino mientras la cámara la sigue
 	// y se acerca → el mueble se despliega desde su sitio en el plano → una luz cae flotando hasta la balda y se posa
 	// (con física de muelle) → el nombre aparece letra a letra.
-	import { caminoEnLocal, plantaDe, PLANO_LOCAL, PLANTAS, nivelValido, nombreNivel, cajaCamara, codigoUbicacion, CONTENEDORES, huella, MUEBLES, VISTA_PLANO, type Camara } from '@novaz/core';
+	import { rutaHasta, suavizarRuta, PLANTAS, nivelValido, nombreNivel, cajaCamara, codigoUbicacion, CONTENEDORES, huella, VISTA_PLANO, type Camara } from '@novaz/core';
 	import type { Contenedor, Mueble, Zona } from '@novaz/core/schema';
 	import { ArrowRight, RotateCcw, X } from '@lucide/svelte';
 	import { prefersReducedMotion, Spring } from 'svelte/motion';
@@ -45,40 +45,15 @@
 	const nivel = $derived(mueble && nivelValido(mueble, articulo.nivel) ? articulo.nivel : null);
 	const contenedor = $derived(contenedores.find((c) => c.id === articulo.contenedorId) ?? null);
 
-	// ─── El camino: de la persiana al mueble por los pasillos, con las esquinas redondeadas ─────
-	const esquinas = (): Pt[] => (destino ? caminoEnLocal(destino, { mueble: !!mueble, zona, altillo: planta > 0, otros: muebles.filter((x) => x.id !== mueble?.id && plantaDe(x, zonas) === planta).map(huella) }) : []);
-	/** Polilínea → curva muestreada (arcos suaves en cada giro). */
-	function suavizar(pts: Pt[], radio = 0.8): Pt[] {
-		if (pts.length < 3) return pts;
-		const out: Pt[] = [pts[0]];
-		for (let i = 1; i < pts.length - 1; i++) {
-			const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]];
-			const d1 = Math.hypot(b.x - a.x, b.y - a.y);
-			const d2 = Math.hypot(c.x - b.x, c.y - b.y);
-			const r = Math.min(radio, d1 / 2, d2 / 2);
-			if (!r) continue;
-			const p1 = { x: b.x + ((a.x - b.x) * r) / d1, y: b.y + ((a.y - b.y) * r) / d1 };
-			const p2 = { x: b.x + ((c.x - b.x) * r) / d2, y: b.y + ((c.y - b.y) * r) / d2 };
-			for (let k = 0; k <= 12; k++) {
-				const t = k / 12;
-				out.push({ x: (1 - t) ** 2 * p1.x + 2 * (1 - t) * t * b.x + t ** 2 * p2.x, y: (1 - t) ** 2 * p1.y + 2 * (1 - t) * t * b.y + t ** 2 * p2.y });
-			}
-		}
-		out.push(pts[pts.length - 1]);
-		return out;
-	}
-	const ruta = $derived(suavizar(esquinas()));
+	// ─── El camino: de la persiana al mueble rodeando lo que haya, con las esquinas redondeadas ─────
+	const ruta = $derived(suavizarRuta(mueble ? rutaHasta({ muebleId: mueble.id }, muebles, zonas) : zona ? rutaHasta({ zonaId: zona.id }, muebles, zonas) : []));
 	const tramos = $derived.by(() => {
 		const acum = [0];
 		for (let i = 1; i < ruta.length; i++) acum.push(acum[i - 1] + Math.hypot(ruta[i].x - ruta[i - 1].x, ruta[i].y - ruta[i - 1].y));
 		return acum;
 	});
 	// Al altillo se sube: el plano cambia de planta cuando la luz pisa la escalera
-	const pasoSubida = $derived.by(() => {
-		if (!planta) return 0;
-		const e = PLANO_LOCAL.escalera;
-		return Math.max(0, ruta.findIndex((p) => p.x > e.x && p.x < e.x + e.ancho && p.y > e.y && p.y < e.y + e.alto * 0.6));
-	});
+	const pasoSubida = $derived(planta ? Math.max(0, ruta.findIndex((p) => p.h > 0.8)) : 0);
 	const subida = $derived(tramos[pasoSubida] / (tramos[tramos.length - 1] || 1) || 0);
 	function puntoEn(p: number): Pt {
 		const total = tramos[tramos.length - 1] || 1;

@@ -3,8 +3,8 @@
 import type { TipoContenedor, TipoMueble } from './schema';
 
 // ─── El plano del local (metros) ─────────────────────────────────────────────
-// Origen: esquina interior izquierda, a la altura de la esquina derecha de la fachada. X hacia la derecha, Y hacia el fondo.
-// La fachada va inclinada: el lado izquierdo mide 14,36 m y el derecho 14,96 m.
+// Medidas del visor 3D del taller, que es la referencia. Origen: esquina interior izquierda, a la altura de la esquina
+// derecha de la fachada. X hacia la derecha, Y hacia el fondo. La fachada va inclinada y con un escalón tras el pilar A.
 
 export interface Rect {
 	x: number;
@@ -12,50 +12,63 @@ export interface Rect {
 	ancho: number;
 	alto: number;
 }
+export interface Pt {
+	x: number;
+	y: number;
+}
 
 export const PLANO_LOCAL = {
-	ancho: 7.23,
-	fondo: 14.96,
-	/** Fachada: de la esquina izquierda (más atrás) a la derecha. */
-	fachada: { izq: { x: 0, y: 0.6 }, der: { x: 7.23, y: 0 } },
-	/** Hueco de la fachada (persiana / cristal), medido en X. */
-	entrada: { desde: 0.66, hasta: 3.62 },
-	/** Pilares centrales (0,40 × 0,40) y pilastras de las paredes. */
+	ancho: 7.277,
+	fondo: 15.436,
+	/** Altura libre de la nave y del almacén. */
+	techo: 4.05,
+	/** Fachada: de la esquina izquierda (más atrás) a la derecha; pasado `escalon.x` queda más afuera. */
+	fachada: { izq: { x: 0, y: 0.87 }, der: { x: 7.277, y: 0 }, escalon: { x: 4.022, y: 0.153 } },
+	/** Hueco de la fachada (persiana), medido en X. */
+	entrada: { desde: 0.428, hasta: 3.575, alto: 3.2 },
+	/** Pilares centrales y pilastras de las paredes. */
 	pilares: [
-		{ x: 3.62, y: 0.3, ancho: 0.4, alto: 0.42 },
-		{ x: 3.62, y: 4.39, ancho: 0.4, alto: 0.4 },
-		{ x: 3.62, y: 7.96, ancho: 0.4, alto: 0.4 },
-		{ x: 3.62, y: 11.5, ancho: 0.4, alto: 0.4 }
+		{ x: 3.834, y: 0.272, ancho: 0.375, alto: 0.65 },
+		{ x: 3.834, y: 4.532, ancho: 0.375, alto: 0.371 },
+		{ x: 3.834, y: 8.062, ancho: 0.375, alto: 0.37 },
+		{ x: 3.834, y: 11.594, ancho: 0.375, alto: 0.377 },
+		{ x: 3.834, y: 15.121, ancho: 0.375, alto: 0.315 }
 	] as Rect[],
 	pilastras: [
-		{ x: 0, y: 0.6, ancho: 0.15, alto: 0.35 },
-		{ x: 0, y: 4.39, ancho: 0.15, alto: 0.4 },
-		{ x: 0, y: 7.96, ancho: 0.15, alto: 0.4 },
-		{ x: 0, y: 11.5, ancho: 0.25, alto: 0.4 },
-		{ x: 6.95, y: 0, ancho: 0.28, alto: 0.5 },
-		{ x: 6.95, y: 4.39, ancho: 0.28, alto: 0.4 },
-		{ x: 6.95, y: 7.96, ancho: 0.28, alto: 0.6 },
-		{ x: 6.95, y: 11.5, ancho: 0.28, alto: 0.4 },
-		{ x: 0, y: 14.81, ancho: 0.15, alto: 0.15 },
-		{ x: 6.95, y: 14.81, ancho: 0.28, alto: 0.15 }
+		{ x: 0, y: 0.812, ancho: 0.13, alto: 0.478 },
+		{ x: 0, y: 4.572, ancho: 0.125, alto: 0.37 },
+		{ x: 0, y: 8.087, ancho: 0.125, alto: 0.37 },
+		{ x: 0, y: 11.621, ancho: 0.38, alto: 0.35 },
+		{ x: 7.064, y: 0, ancho: 0.213, alto: 0.645 },
+		{ x: 7.051, y: 4.532, ancho: 0.226, alto: 0.375 },
+		{ x: 7.027, y: 8.062, ancho: 0.25, alto: 0.63 },
+		{ x: 7.022, y: 11.487, ancho: 0.255, alto: 0.37 },
+		{ x: 7.002, y: 14.766, ancho: 0.275, alto: 0.67 }
 	] as Rect[],
 	/** Puerta corredera del fondo, al baño (en X). */
-	puertaFondo: { desde: 4.83, hasta: 5.52 },
+	puertaFondo: { desde: 4.915, hasta: 5.599 },
 	/** Baño: 3,40 × 1,25 m. */
-	cuarto: { x: 3.83, y: 15.18, ancho: 3.4, alto: 1.25 } as Rect,
-	/** Tabiques del cuarto de electrónica (al fondo a la izquierda); su puerta da a limpieza. */
+	cuarto: { x: 4.007, y: 15.726, ancho: 3.4, alto: 1.25 } as Rect,
+	/** Tabiques del almacén (al fondo a la izquierda, techo a 2,40 m); su puerta da a limpieza. */
 	tabiques: [
-		{ x1: 0.15, y1: 11.7, x2: 3.62, y2: 11.7 },
-		{ x1: 3.82, y1: 11.9, x2: 3.82, y2: 13.3 },
-		{ x1: 3.82, y1: 14.1, x2: 3.82, y2: 14.96 }
+		{ x1: 0, y1: 12.021, x2: 4.209, y2: 12.021 },
+		{ x1: 4.159, y1: 12.071, x2: 4.159, y2: 13.786 },
+		{ x1: 4.159, y1: 14.686, x2: 4.159, y2: 15.121 }
 	],
-	/** En el tabique con limpieza, abajo (en Y); abre hacia dentro a izquierdas: bisagra en el extremo de abajo. */
-	puertaElectronica: { x: 3.82, desde: 13.3, hasta: 14.1 },
+	techoAlmacen: 2.4,
+	/** En el tabique con limpieza (en Y); abre hacia dentro: bisagra en el extremo del fondo. */
+	puertaAlmacen: { x: 4.159, desde: 13.786, hasta: 14.686, alto: 2.1 },
 	muro: 0.2,
-	/** El altillo (del visor 3D del taller): la plataforma sobre el lado derecho y la escalera de molinero, que arranca en limpieza. */
-	altillo: { x: 3.4, y: 0.2, ancho: 3.77, alto: 11.26 } as Rect,
-	escalera: { x: 4.08, y: 11.46, ancho: 0.74, alto: 1.1 } as Rect
+	/** El altillo: la plataforma sobre el lado derecho y la escalera de molinero, que arranca en limpieza. */
+	altillo: { x: 3.624, y: 0.16, ancho: 3.6, alto: 11.388, cota: 2.15 },
+	escalera: { x: 4.274, y: 11.548, ancho: 0.7, alto: 1.1 } as Rect
 } as const;
+
+/** Fachada inclinada: su Y en cada X. */
+export const yFachada = (x: number) => {
+	const { izq, escalon } = PLANO_LOCAL.fachada;
+	return izq.y - (600 / 6087) * x - (x >= escalon.x ? escalon.y : 0);
+};
 
 export const PLANTAS = ['Planta baja', 'Altillo'] as const;
 
@@ -86,17 +99,17 @@ export function cajaCamara(r: Rect | null, cerca = 1, VB: Camara = VISTA_PLANO):
 }
 
 /**
- * Las zonas del local (según el croquis): delante la entrada y pintura y madera; en medio Z1 y Z2;
- * al fondo el cuarto de electrónica (con tabiques) y limpieza. Se pueden cambiar desde la app.
+ * Las zonas del local: delante la entrada y pintura y madera; en medio Z1 y Z2; al fondo el almacén (con tabiques) y
+ * limpieza. Se pueden cambiar desde la app. La electrónica está arriba, en el altillo.
  */
 export const ZONAS_INICIALES: (Rect & { codigo: string; nombre: string; color: string; notas: string })[] = [
-	{ codigo: 'EN', nombre: 'Entrada', color: '#4f86c6', x: 0, y: 0, ancho: 3.82, alto: 4.59, notas: 'Junto a la persiana' },
-	{ codigo: 'PM', nombre: 'Pintura y madera', color: '#d08c3a', x: 3.82, y: 0, ancho: 3.41, alto: 4.59, notas: '' },
-	{ codigo: 'Z1', nombre: 'Z1', color: '#5aa17f', x: 0, y: 4.59, ancho: 3.82, alto: 7.11, notas: '' },
-	{ codigo: 'Z2', nombre: 'Z2', color: '#c45d5d', x: 3.82, y: 4.59, ancho: 3.41, alto: 7.11, notas: '' },
-	{ codigo: 'EL', nombre: 'Electrónica', color: '#8a6fbf', x: 0, y: 11.7, ancho: 3.82, alto: 3.26, notas: 'Cuarto con tabiques' },
-	{ codigo: 'LI', nombre: 'Limpieza', color: '#3fa6a6', x: 3.82, y: 11.7, ancho: 3.41, alto: 3.26, notas: '' },
-	{ codigo: 'BA', nombre: 'Baño', color: '#9a8f6a', x: 3.83, y: 15.18, ancho: 3.4, alto: 1.25, notas: 'Puerta corredera' }
+	{ codigo: 'EN', nombre: 'Entrada', color: '#4f86c6', x: 0, y: 0, ancho: 4.02, alto: 4.72, notas: 'Junto a la persiana' },
+	{ codigo: 'PM', nombre: 'Pintura y madera', color: '#d08c3a', x: 4.02, y: 0, ancho: 3.257, alto: 4.72, notas: '' },
+	{ codigo: 'Z1', nombre: 'Z1', color: '#5aa17f', x: 0, y: 4.72, ancho: 4.02, alto: 7.3, notas: '' },
+	{ codigo: 'Z2', nombre: 'Z2', color: '#c45d5d', x: 4.02, y: 4.72, ancho: 3.257, alto: 6.83, notas: '' },
+	{ codigo: 'AM', nombre: 'Almacén y soldadura', color: '#8a6fbf', x: 0, y: 12.02, ancho: 4.16, alto: 3.416, notas: 'Cuarto cerrado; se entra por limpieza' },
+	{ codigo: 'LI', nombre: 'Limpieza', color: '#3fa6a6', x: 4.16, y: 11.55, ancho: 3.117, alto: 3.886, notas: '' },
+	{ codigo: 'BA', nombre: 'Baño', color: '#9a8f6a', x: 4.007, y: 15.726, ancho: 3.4, alto: 1.25, notas: 'Puerta corredera' }
 ];
 
 // ─── Muebles ─────────────────────────────────────────────────────────────────
@@ -170,6 +183,79 @@ export function nivelesMueble(m: MuebleNiveles): NivelMueble[] {
 	return out;
 }
 
+// ─── El mueble visto de frente ───────────────────────────────────────────────
+
+/** Alto de cada tipo si no se ha medido. */
+const ALTO_TIPO: Record<TipoMueble, number> = { estanteria: 1.8, armario: 1.9, cajonera: 0.95, panel: 1.0, banco: 0.9, carro: 0.9, equipo: 1.0, otro: 1.0 };
+export const GROSOR = 0.04;
+/** Lo que se dibuja por encima del mueble para la balda 0. */
+export const ALTO_ENCIMA = 0.26;
+export const SEPARACION = 0.05;
+
+export interface HuecoFrente {
+	nivel: number;
+	/** En metros, desde la esquina de arriba a la izquierda. */
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+	/** Hueco abierto (sin cajón). */
+	abierto?: boolean;
+	/** Empieza otra pieza: se dibuja la separación encima. */
+	aparte?: boolean;
+	/** La balda 0: encima del mueble. */
+	encima?: boolean;
+}
+
+type MuebleFrente = MuebleNiveles & { ancho: number; alto?: number | null };
+/** Carro de cestas (tipo Råskog de Ikea): cestas hondas, tubos a los lados, bastidor y ruedas. */
+export const esRaskog = (m: MuebleNiveles) => m.tipo === 'carro' && nombreDeNivel(m) === 'cesta';
+/** Cajones de verdad (se abren): las cestas, bandejas y baldas son abiertas. */
+export const conCajones = (m: MuebleNiveles) => ['cajonera', 'carro', 'banco'].includes(m.tipo) && !['cesta', 'bandeja', 'balda'].includes(nombreDeNivel(m));
+
+/** Ancho y alto del frente y dónde cae cada nivel, según el tipo de mueble y cómo se numera. Lo usan el dibujo de frente y el 3D. */
+export function frenteDeMueble(m: MuebleFrente): { W: number; H: number; huecos: HuecoFrente[] } {
+	const g = GROSOR;
+	const W = Math.max(m.ancho, 0.3);
+	const raskog = esRaskog(m);
+	// Un carro o cajonera a medida crece con sus filas (un cofre sobre un carro es más alto)
+	const unidades = m.disposicion?.filas.reduce((s, f) => s + f.alto, 0) ?? 0;
+	const H = m.alto ?? (raskog ? 0.78 : Math.max(ALTO_TIPO[m.tipo] ?? 1, ['carro', 'cajonera'].includes(m.tipo) ? unidades * 0.085 + 0.16 : 0));
+	const n = Math.max(m.niveles ?? 0, 0);
+	if (!n) return { W, H, huecos: [] };
+	if (m.tipo === 'banco' && !m.disposicion) {
+		// Cajones bajo el tablero, de izquierda a derecha
+		const w = (W - g * 2) / n;
+		return { W, H, huecos: Array.from({ length: n }, (_, i) => ({ nivel: i + 1, x: g + i * w, y: 0.08, w, h: 0.22 })) };
+	}
+	const niv = nivelesMueble(m);
+	if (raskog) {
+		// Cada cesta: 12 cm de honda, repartidas entre arriba y el bastidor
+		const hc = 0.12;
+		const ultima = H - 0.1 - hc - 0.02;
+		const paso = niv.length > 1 ? (ultima - 0.02) / (niv.length - 1) : 0;
+		return { W, H, huecos: niv.map((x, i) => ({ nivel: x.numero, x: 0, y: 0.02 + i * paso, w: W, h: hc })) };
+	}
+	// Balda 0: lo de encima del mueble (estanterías y armarios), por fuera, arriba del todo
+	const cero: HuecoFrente[] = tieneEncima(m.tipo) ? [{ nivel: 0, x: 0, y: -ALTO_ENCIMA, w: W, h: ALTO_ENCIMA - 0.015, encima: true }] : [];
+	// Todo lo demás, de arriba a abajo (la 1 es la de arriba); a medida: filas de distinto alto, partidas, huecos
+	const total = Math.max(...niv.map((x) => x.desde + x.alto), 1);
+	const filasAparte = [...new Set(niv.filter((x) => x.aparte).map((x) => x.fila))];
+	const u = (H - g * 2 - (m.tipo === 'carro' ? 0.12 : 0) - filasAparte.length * SEPARACION) / total;
+	return {
+		W,
+		H,
+		huecos: [
+			...cero,
+			...niv.map((x) => {
+				const w = (W - g * 2) / x.cols;
+				const sep = filasAparte.filter((f) => f <= x.fila).length * SEPARACION;
+				return { nivel: x.numero, x: g + x.col * w, y: g + x.desde * u + sep, w, h: x.alto * u, abierto: x.hueco, aparte: x.aparte && x.col === 0 };
+			})
+		]
+	};
+}
+
 /** Estanterías y armarios tienen balda 0: lo de encima, arriba del todo. */
 export const tieneEncima = (tipo: TipoMueble) => tipo === 'estanteria' || tipo === 'armario';
 /** El primer nivel que admite un mueble (0 si tiene encima). */
@@ -209,9 +295,15 @@ export function siguienteCodigoMueble(tipo: TipoMueble, existentes: { codigo: st
 	return `${p}${usados.length ? Math.max(...usados) + 1 : 1}`;
 }
 
-/** Tamaño en el plano (girado 90° cambia ancho por fondo). */
-export function huella(m: { x: number; y: number; ancho: number; fondo: number; girado: boolean }): Rect {
-	return { x: m.x, y: m.y, ancho: m.girado ? m.fondo : m.ancho, alto: m.girado ? m.ancho : m.fondo };
+/**
+ * Lo que ocupa en el plano. Con ángulo, el rectángulo que lo envuelve (un carro puesto en diagonal); sin él, `girado` cambia ancho por fondo.
+ */
+export function huella(m: { x: number; y: number; ancho: number; fondo: number; girado: boolean; angulo?: number | null }): Rect {
+	if (m.angulo == null) return { x: m.x, y: m.y, ancho: m.girado ? m.fondo : m.ancho, alto: m.girado ? m.ancho : m.fondo };
+	const a = (m.angulo * Math.PI) / 180;
+	const [c, s] = [Math.abs(Math.cos(a)), Math.abs(Math.sin(a))];
+	const r3 = (v: number) => Math.round(v * 1000) / 1000;
+	return { x: m.x, y: m.y, ancho: r3(m.ancho * c + m.fondo * s), alto: r3(m.ancho * s + m.fondo * c) };
 }
 
 /** En qué planta está un mueble: la de su zona (0 = planta baja, 1 = altillo). */
@@ -286,85 +378,6 @@ export function leerQueMover<C extends { id: number; letra: string; nombre: stri
 	}
 	const art = buscarArticulos(texto, articulos, 1)[0];
 	return art ? { articulo: art } : null;
-}
-
-// ─── El camino desde la persiana ─────────────────────────────────────────────
-
-export interface Pt {
-	x: number;
-	y: number;
-}
-
-/** Fachada inclinada: su Y en cada X. */
-export const yFachada = (x: number) => PLANO_LOCAL.fachada.izq.y + ((PLANO_LOCAL.fachada.der.y - PLANO_LOCAL.fachada.izq.y) * x) / PLANO_LOCAL.ancho;
-
-/**
- * Desde dónde se coge algo de un mueble: un lado que mire a su zona (mejor los largos: el frente, no el canto), que quede
- * dentro del local y que no esté tapado por otro mueble pegado. Devuelve el punto de llegada (algo separado) y el del borde.
- */
-export function frenteMueble(m: Rect, zona: Rect | null, otros: Rect[] = []): { llegada: Pt; borde: Pt } {
-	const P = PLANO_LOCAL;
-	const z = zona ?? { x: 0, y: 0, ancho: P.ancho, alto: P.fondo };
-	const cx = m.x + m.ancho / 2;
-	const cy = m.y + m.alto / 2;
-	const dx = z.x + z.ancho / 2 - cx;
-	const dy = z.y + z.alto / 2 - cy;
-	const d = Math.hypot(dx, dy) || 1;
-	const lados = [
-		{ n: [-1, 0], largo: m.alto, borde: { x: m.x, y: cy } },
-		{ n: [1, 0], largo: m.alto, borde: { x: m.x + m.ancho, y: cy } },
-		{ n: [0, -1], largo: m.ancho, borde: { x: cx, y: m.y } },
-		{ n: [0, 1], largo: m.ancho, borde: { x: cx, y: m.y + m.alto } }
-	].map((l) => ({ ...l, llegada: { x: l.borde.x + l.n[0] * 0.35, y: l.borde.y + l.n[1] * 0.35 }, toque: { x: l.borde.x + l.n[0] * 0.05, y: l.borde.y + l.n[1] * 0.05 } }));
-	const dentroDe = (p: Pt, r: Rect) => p.x > r.x && p.x < r.x + r.ancho && p.y > r.y && p.y < r.y + r.alto;
-	const libre = (p: Pt) => p.x > 0.1 && p.x < P.ancho - 0.1 && p.y > yFachada(p.x) + 0.1 && p.y < P.fondo - 0.1 && !otros.some((o) => dentroDe(p, o));
-	const validos = lados.filter((l) => libre(l.llegada) && libre(l.toque));
-	const puntua = (l: (typeof lados)[number]) => ((l.n[0] * dx + l.n[1] * dy) / d) * l.largo;
-	const mejor = (validos.length ? validos : lados).sort((a, b) => puntua(b) - puntua(a))[0];
-	return { llegada: mejor.llegada, borde: mejor.toque };
-}
-
-/**
- * Por dónde se llega desde la persiana, en tramos rectos por los pasillos y sin atravesar tabiques:
- * por la izquierda (bajando desde la entrada), por la derecha (cruzando por delante y bajando hasta la puerta del baño)
- * o hasta electrónica (por limpieza y su puerta). Al altillo, por la escalera del fondo.
- */
-export function caminoEnLocal(destino: Rect, opts: { mueble: boolean; zona?: Rect | null; otros?: Rect[]; altillo?: boolean }): Pt[] {
-	const P = PLANO_LOCAL;
-	const ex = (P.entrada.desde + P.entrada.hasta) / 2;
-	const inicio = { x: ex, y: yFachada(ex) + 0.25 };
-	const cruce = 2.6;
-	const derecha = (P.puertaFondo.desde + P.puertaFondo.hasta) / 2;
-	const c = { x: destino.x + destino.ancho / 2, y: destino.y + destino.alto / 2 };
-	let pts: Pt[];
-	if (opts.altillo) {
-		const e = P.escalera;
-		const ejeEscalera = e.x + e.ancho / 2;
-		const pie = e.y + e.alto + 0.3;
-		const f = opts.mueble ? frenteMueble(destino, P.altillo, opts.otros ?? []) : null;
-		const t = f?.llegada ?? c;
-		// Se rodea la escalera, se sube hacia la fachada y arriba se va por el pasillo hasta el mueble
-		const lado = Math.min(e.x + e.ancho + 0.45, P.ancho - 0.5);
-		pts = [inicio, { x: ex, y: cruce }, { x: lado, y: cruce }, { x: lado, y: pie }, { x: ejeEscalera, y: pie }, { x: ejeEscalera, y: e.y - 0.3 }, { x: ejeEscalera, y: t.y }, t];
-		if (f) pts.push(f.borde);
-	} else if (c.y > P.fondo) pts = [inicio, { x: ex, y: cruce }, { x: derecha, y: cruce }, { x: derecha, y: c.y }];
-	else {
-		const frente = opts.mueble ? frenteMueble(destino, opts.zona ?? null, opts.otros ?? []) : null;
-		const t = frente?.llegada ?? c;
-		const pe = P.puertaElectronica;
-		const puerta = (pe.desde + pe.hasta) / 2;
-		// Electrónica: se entra desde limpieza
-		if (t.x < pe.x && t.y > P.tabiques[0].y1) pts = [inicio, { x: ex, y: cruce }, { x: derecha, y: cruce }, { x: derecha, y: puerta }, { x: t.x, y: puerta }, t];
-		else if (t.x < P.pilares[0].x || t.y < cruce + 0.6) pts = [inicio, { x: ex, y: t.y }, t];
-		else pts = [inicio, { x: ex, y: cruce }, { x: derecha, y: cruce }, { x: derecha, y: t.y }, t];
-	}
-	// Que la línea acabe tocando el mueble (no a un palmo)
-	if (opts.mueble && !opts.altillo && c.y <= P.fondo) {
-		const f = frenteMueble(destino, opts.zona ?? null, opts.otros ?? []);
-		pts.push(f.borde);
-	}
-		// Fuera los tramos de longitud cero
-	return pts.filter((p, i) => i === 0 || Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) > 0.01);
 }
 
 // ─── Códigos y descripción ───────────────────────────────────────────────────

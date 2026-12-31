@@ -3,15 +3,18 @@
 	import { enhance } from '$app/forms';
 	import Hoja from '$comp/Hoja.svelte';
 	import MuebleForm from '$comp/MuebleForm.svelte';
-	import Localizador from '$comp/Localizador.svelte';
+	import Donde from '$comp/Donde.svelte';
 	import PlanoLocal from '$comp/PlanoLocal.svelte';
+	import Taller3D from '$comp/Taller3D.svelte';
+	import { browser } from '$app/environment';
+	import { vista } from '$lib/vista3d.svelte';
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { accion, enviar } from '$lib/enviar';
 	import { buscarInventario, MUEBLES, nombreDeNivel, plantaDe, PLANTAS, pluralNivel } from '@novaz/core';
 	import type { Mueble } from '@novaz/core/schema';
-	import { ArrowRight, Check, MapPin, Pencil, Printer, RotateCw, Search, Trash2 } from '@lucide/svelte';
+	import { ArrowRight, Box, Check, Map as IconoPlano, MapPin, Pencil, Printer, RotateCw, Search, Trash2 } from '@lucide/svelte';
 
 	const ancha = new MediaQuery('min-width: 1024px');
 	const horizontal = $derived(ancha.current);
@@ -24,13 +27,6 @@
 	// Localizar algo con la animación (desde el buscador o desde el enlace «ver» del bot: ?ver=ID)
 	let verId = $state<number | null>((() => Number(page.url.searchParams.get('ver')) || null)());
 	const localizado = $derived(data.articulos.find((a) => a.id === verId) ?? null);
-	const contenido = $derived.by(() => {
-		const c: Record<number, string[]> = {};
-		if (localizado?.muebleId) for (const a of data.articulos) if (a.muebleId === localizado.muebleId && !a.contenedorId) (c[a.nivel ?? -1] ??= []).push(a.nombre);
-		return c;
-	});
-	const contenedoresDe = $derived(localizado?.muebleId ? data.plano.contenedores.filter((c) => c.muebleId === localizado.muebleId) : []);
-	const cuentaContenedor = $derived(data.articulos.reduce<Record<number, number>>((c, a) => (a.contenedorId ? { ...c, [a.contenedorId]: (c[a.contenedorId] ?? 0) + 1 } : c), {}));
 	let escenario = $state<HTMLElement>();
 	async function localizar(id: number) {
 		verId = id;
@@ -51,6 +47,9 @@
 	// Planta baja y altillo: se dibuja una; lo que se busca o se elige lleva a la suya
 	const plantas = $derived([...new Set(data.plano.zonas.map((z) => z.planta))].sort());
 	let planta = $state(0);
+	// En 3D se ve todo junto salvo que se pida una planta
+	let planta3D = $state<number | null>(null);
+	const en3D = $derived(browser && vista.en3D && !editando);
 	$effect(() => {
 		if (!resaltados.length) return;
 		const suyas = data.plano.muebles.filter((m) => resaltados.includes(m.id)).map((m) => plantaDe(m, data.plano.zonas));
@@ -117,31 +116,42 @@
 <div class="grid grid-cols-1 items-start gap-4">
 	<section bind:this={escenario} class="tarjeta overflow-hidden p-2 {editando ? 'border-acento/50' : ''} scroll-mt-20 lg:scroll-mt-4">
 		{#if localizado && !editando}
-			<Localizador {horizontal} articulo={localizado} zonas={data.plano.zonas} muebles={data.plano.muebles} {contenido} contenedores={contenedoresDe} {cuentaContenedor} alCerrar={() => (verId = null)} />
+			<Donde articulo={localizado} articulos={data.articulos} plano={data.plano} alCerrar={() => (verId = null)} />
 		{:else}
-			{#if plantas.length > 1}
-				<div class="mb-2 grid max-w-xs grid-cols-2 gap-1 rounded-lg border border-borde bg-superficie-2 p-1">
-					{#each plantas as p (p)}
-						<button type="button" class="rounded-md py-1.5 text-sm font-semibold {planta === p ? 'bg-superficie-3 text-texto shadow-sm' : 'text-texto-3'}" aria-pressed={planta === p} onclick={() => ((planta = p), (zonaSel = null))}>{PLANTAS[p] ?? `Planta ${p}`}</button>
-					{/each}
-				</div>
-			{/if}
+			<div class="mb-2 flex items-center gap-2">
+				{#if plantas.length > 1}
+					<div class="flex min-w-0 flex-1 gap-1 rounded-lg border border-borde bg-superficie-2 p-1 sm:max-w-sm">
+						{#if en3D}<button type="button" class="flex-1 rounded-md py-1.5 text-sm font-semibold {planta3D == null ? 'bg-superficie-3 text-texto shadow-sm' : 'text-texto-3'}" aria-pressed={planta3D == null} onclick={() => (planta3D = null)}>Todo</button>{/if}
+						{#each plantas as p (p)}
+							{@const puesta = en3D ? planta3D === p : planta === p}
+							<button type="button" class="flex-1 truncate rounded-md px-1 py-1.5 text-sm font-semibold {puesta ? 'bg-superficie-3 text-texto shadow-sm' : 'text-texto-3'}" aria-pressed={puesta} onclick={() => ((planta = planta3D = p), (zonaSel = null))}>{PLANTAS[p] ?? `Planta ${p}`}</button>
+						{/each}
+					</div>
+				{/if}
+				{#if !editando && vista.puede}
+					<button type="button" class="btn ml-auto h-10 px-3" onclick={() => (vista.en3D = !vista.en3D)}>{#if en3D}<IconoPlano size={16} /> <span class="max-sm:sr-only">Plano</span>{:else}<Box size={16} /> 3D{/if}</button>
+				{/if}
+			</div>
 			{#if editando}<p class="px-2 pt-1 pb-2 text-xs text-texto-2">Toca un hueco para poner un mueble ahí · arrástralos para moverlos · tócalos para editarlos</p>{/if}
-			<PlanoLocal
-				zonas={data.plano.zonas}
-				{muebles}
-				{planta}
-				{cuentas}
-				{resaltados}
-				zonaSeleccionada={zonaSel}
-				editable={editando}
-				alTocarMueble={tocarMueble}
-				alTocarZona={elegirZona}
-				alTocarVacio={tocarVacio}
-				alMover={mover}
-				{horizontal}
-				clase="max-h-[80dvh]"
-			/>
+			{#if en3D}
+				<Taller3D plano={data.plano} articulos={data.articulos} planta={planta3D} {resaltados} alTocarMueble={tocarMueble} alFallar={() => (vista.puede = false)} clase="h-[58dvh] lg:h-[70dvh]" />
+			{:else}
+				<PlanoLocal
+					zonas={data.plano.zonas}
+					{muebles}
+					{planta}
+					{cuentas}
+					{resaltados}
+					zonaSeleccionada={zonaSel}
+					editable={editando}
+					alTocarMueble={tocarMueble}
+					alTocarZona={elegirZona}
+					alTocarVacio={tocarVacio}
+					alMover={mover}
+					{horizontal}
+					clase="max-h-[80dvh]"
+				/>
+			{/if}
 		{/if}
 	</section>
 

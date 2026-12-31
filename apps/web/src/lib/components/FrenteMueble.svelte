@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Un mueble visto de frente con sus baldas, cajones o filas, y lo que hay en cada una.
 	// Puede encender una balda (la de lo que buscas) y poner encima el nombre.
-	import { conRejilla, CONTENEDORES, tieneEncima, nivelesMueble, nombreDeNivel, nombreNivel as nombreDe, ordenLetra, rejillaBalda, REJILLA } from '@novaz/core';
+	import { ALTO_ENCIMA, conCajones, conRejilla, CONTENEDORES, esRaskog, frenteDeMueble, GROSOR, nombreNivel as nombreDe, ordenLetra, rejillaBalda, REJILLA, SEPARACION, tieneEncima } from '@novaz/core';
 	import type { Mueble, TipoContenedor } from '@novaz/core/schema';
 
 	let {
@@ -36,62 +36,18 @@
 		clase?: string;
 	} = $props();
 
-	const ALTO: Record<string, number> = { estanteria: 1.8, armario: 1.9, cajonera: 0.95, panel: 1.0, banco: 0.9, carro: 0.9, equipo: 1.0, otro: 1.0 };
-	const W = $derived(Math.max(mueble.ancho, 0.5));
-	// Un carro o cajonera a medida crece con sus filas (un cofre sobre un carro es más alto)
-	const unidades = $derived(mueble.disposicion?.filas.reduce((s, f) => s + f.alto, 0) ?? 0);
 	/** Carro de cestas (tipo Råskog de Ikea): cestas hondas, tubos a los lados, bastidor y ruedas. */
-	const raskog = $derived(mueble.tipo === 'carro' && nombreDeNivel(mueble) === 'cesta');
-	const H = $derived(raskog ? 0.78 : Math.max(ALTO[mueble.tipo] ?? 1, ['carro', 'cajonera'].includes(mueble.tipo) ? unidades * 0.085 + 0.16 : 0));
+	const raskog = $derived(esRaskog(mueble));
+	const frente = $derived(frenteDeMueble(mueble));
+	const W = $derived(frente.W);
+	const H = $derived(frente.H);
+	const huecos = $derived(frente.huecos);
 	const n = $derived(Math.max(mueble.niveles, 0));
 	const encima = $derived(tieneEncima(mueble.tipo));
 	const fs = $derived(Math.max(W, H) / 20);
-	const g = 0.04; // grosor de tableros
-
-	interface Hueco {
-		nivel: number;
-		x: number;
-		y: number;
-		w: number;
-		h: number;
-		/** Hueco abierto (sin cajón). */
-		abierto?: boolean;
-		/** Empieza otra pieza: se dibuja la separación encima. */
-		aparte?: boolean;
-		/** La balda 0: encima del mueble. */
-		encima?: boolean;
-	}
-	const ENCIMA = 0.26;
-	const SEP = 0.05;
-	/** Dónde cae cada nivel en el frente, según el tipo de mueble y cómo se numera. */
-	const huecos = $derived.by((): Hueco[] => {
-		if (!n) return [];
-		const t = mueble.tipo;
-		if (t === 'banco' && !mueble.disposicion) {
-			// Cajones bajo el tablero, de izquierda a derecha
-			const w = (W - g * 2) / n;
-			return Array.from({ length: n }, (_, i) => ({ nivel: i + 1, x: g + i * w, y: 0.08, w, h: 0.22 }));
-		}
-		const niv = nivelesMueble(mueble);
-		// Balda 0: lo de encima del mueble (estanterías y armarios), por fuera, arriba del todo
-		const cero: Hueco[] = encima ? [{ nivel: 0, x: 0, y: -ENCIMA, w: W, h: ENCIMA - 0.015, encima: true }] : [];
-		if (raskog) {
-			// Cada cesta: 12 cm de honda, repartidas entre arriba y el bastidor
-			const hc = 0.12;
-			const ultima = H - 0.1 - hc - 0.02;
-			const paso = niv.length > 1 ? (ultima - 0.02) / (niv.length - 1) : 0;
-			return niv.map((x, i) => ({ nivel: x.numero, x: 0, y: 0.02 + i * paso, w: W, h: hc }));
-		}
-		// Todo lo demás, de arriba a abajo (la 1 es la de arriba); a medida: filas de distinto alto, partidas, huecos
-		const total = Math.max(...niv.map((x) => x.desde + x.alto), 1);
-		const filasAparte = [...new Set(niv.filter((x) => x.aparte).map((x) => x.fila))];
-		const u = (H - g * 2 - (t === 'carro' ? 0.12 : 0) - filasAparte.length * SEP) / total;
-		return [...cero, ...niv.map((x) => {
-			const w = (W - g * 2) / x.cols;
-			const sep = filasAparte.filter((f) => f <= x.fila).length * SEP;
-			return { nivel: x.numero, x: g + x.col * w, y: g + x.desde * u + sep, w, h: x.alto * u, abierto: x.hueco, aparte: x.aparte && x.col === 0 };
-		})];
-	});
+	const g = GROSOR;
+	const ENCIMA = ALTO_ENCIMA;
+	const SEP = SEPARACION;
 	// Rectángulo de la luz: interpolado entre el nivel de antes y el de después
 	const focoRect = $derived.by(() => {
 		if (foco == null || !huecos.length) return null;
@@ -104,8 +60,8 @@
 		const mezcla = (p: number, q: number) => p + (q - p) * k;
 		return { x: mezcla(a.x, b.x), y: mezcla(a.y, b.y), w: mezcla(a.w, b.w), h: mezcla(a.h, b.h) };
 	});
-	// Cestas y bandejas son abiertas: se dibujan como baldas
-	const cajon = $derived(['cajonera', 'carro', 'banco'].includes(mueble.tipo) && !['cesta', 'bandeja'].includes(nombreDeNivel(mueble)));
+	// Cestas, bandejas y baldas son abiertas
+	const cajon = $derived(conCajones(mueble));
 	const recortar = (t: string, ancho: number, tam: number) => {
 		const max = Math.max(4, Math.floor(ancho / (tam * 0.56)));
 		return t.length > max ? `${t.slice(0, max - 1)}…` : t;

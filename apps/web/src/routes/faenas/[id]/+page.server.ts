@@ -1,5 +1,5 @@
 import * as s from '@novaz/core/schema';
-import { ordenRecorrido, plantaDe, describirUbicacion } from '@novaz/core';
+import { plantaDe, describirUbicacion } from '@novaz/core';
 import { error } from '@sveltejs/kit';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { accion, leer } from '$lib/server/form';
@@ -19,8 +19,6 @@ export const load = async ({ locals, params }) => {
 		verVehiculos && faena.procedimientoIds.length ? db.select().from(s.procedimientos).where(inArray(s.procedimientos.id, faena.procedimientoIds)).orderBy(asc(s.procedimientos.titulo)) : [],
 		verVehiculos && faena.planIds.length ? db.select({ id: s.planesMantenimiento.id, codigo: s.planesMantenimiento.codigo, nombre: s.planesMantenimiento.nombre, tareas: s.planesMantenimiento.tareas }).from(s.planesMantenimiento).where(inArray(s.planesMantenimiento.id, faena.planIds)) : []
 	]);
-	// En qué orden pasar por cada mueble, de la persiana hacia dentro y el altillo al final
-	const orden = ordenRecorrido(plano.muebles, plano.zonas);
 	return {
 		faena,
 		plano,
@@ -30,7 +28,6 @@ export const load = async ({ locals, params }) => {
 		articulos: inventario.map((a) => ({
 			...a,
 			sitio: describirUbicacion(a, plano.zonas, plano.muebles, plano.contenedores),
-			orden: a.muebleId != null ? (orden.get(a.muebleId) ?? 999) : 1000,
 			planta: plantaDe(plano.muebles.find((m) => m.id === a.muebleId) ?? a, plano.zonas)
 		}))
 	};

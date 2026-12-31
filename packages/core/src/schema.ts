@@ -494,6 +494,12 @@ export const muebles = sqliteTable('muebles', {
 	fondo: real('fondo').notNull(),
 	/** Girado 90° en el plano. */
 	girado: bool('girado').notNull().default(false),
+	/** Hacia dónde mira el frente, en grados: 0 = al fondo, 90 = a la derecha, 180 = a la fachada, 270 = a la izquierda (null = se deduce). Manda sobre `girado`. */
+	angulo: integer('angulo'),
+	/** Alto medido, en metros (null = el típico de su tipo). */
+	alto: real('alto'),
+	/** Qué modelo es en el 3D (rack, atlanta…); null = el genérico de su tipo. */
+	modelo: text('modelo'),
 	/** Baldas, cajones o filas (0 = sin niveles: un equipo, un hueco en el suelo). */
 	niveles: integer('niveles').notNull().default(1),
 	/** A medida: filas de distinto alto, partidas en cajones, huecos (null = todos los niveles iguales). `niveles` es su total. */

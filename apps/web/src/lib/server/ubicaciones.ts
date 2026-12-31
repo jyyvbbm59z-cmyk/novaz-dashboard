@@ -19,7 +19,7 @@ export async function cargarPlano(db: Locals['db']) {
 export type Plano = Awaited<ReturnType<typeof cargarPlano>>;
 
 /** La zona de un mueble por dónde cae su centro. Si sigue dentro de la que ya tenía (p. ej. justo en la raya entre dos), se queda en esa. */
-async function zonaDelMueble(db: Locals['db'], m: { x: number; y: number; ancho: number; fondo: number; girado: boolean }, actual: number | null = null, plantaNueva = 0) {
+async function zonaDelMueble(db: Locals['db'], m: { x: number; y: number; ancho: number; fondo: number; girado: boolean; angulo?: number | null }, actual: number | null = null, plantaNueva = 0) {
 	const h = huella(m);
 	const todas = await db.select().from(s.zonas);
 	// Un mueble no cambia de planta al moverlo: solo cuentan las zonas de la suya
@@ -70,10 +70,12 @@ export async function guardarMueble(locals: Locals, fd: FormData) {
 		}
 		if (d) ((valores.disposicion = d), (valores.niveles = nivelesMueble({ tipo, disposicion: d }).length));
 	}
-	const antes = id ? await db.select({ zonaId: s.muebles.zonaId }).from(s.muebles).where(eq(s.muebles.id, id)).get() : null;
-	const zonaId = await zonaDelMueble(db, valores, antes?.zonaId ?? null, f.entero('planta') ?? 0);
+	const antes = id ? await db.select({ zonaId: s.muebles.zonaId, girado: s.muebles.girado, angulo: s.muebles.angulo }).from(s.muebles).where(eq(s.muebles.id, id)).get() : null;
+	// Si se sabe hacia dónde mira, girarlo es darle un cuarto de vuelta
+	const angulo = antes?.angulo != null ? (antes.angulo + (valores.girado !== antes.girado ? 90 : 0)) % 360 : null;
+	const zonaId = await zonaDelMueble(db, { ...valores, angulo }, antes?.zonaId ?? null, f.entero('planta') ?? 0);
 	if (id) {
-		await db.update(s.muebles).set({ ...valores, zonaId }).where(eq(s.muebles.id, id));
+		await db.update(s.muebles).set({ ...valores, angulo, zonaId }).where(eq(s.muebles.id, id));
 		// Lo que estaba en una balda que ya no existe se queda en el mueble, sin balda
 		await db.update(s.articulos).set({ nivel: null }).where(and(eq(s.articulos.muebleId, id), gt(s.articulos.nivel, valores.niveles)));
 		await db.update(s.contenedores).set({ nivel: null }).where(and(eq(s.contenedores.muebleId, id), gt(s.contenedores.nivel, valores.niveles)));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { interpretarReglas } from '../src/bot';
-import { buscarArticulos, caminoEnLocal, encaja, leerDestino, leerQueMover, nivelValido, numerosNivel, codigoUbicacion, describirUbicacion, encajar, huecoLibre, huella, rejillaBalda, sePisan, limpiarDisposicion, nivelesMueble, nombreNivel, PLANO_LOCAL, siguienteCodigoMueble, siguienteLetra, zonaEnPunto, ZONAS_INICIALES, type Pt } from '../src/ubicaciones';
+import { buscarArticulos, encaja, leerDestino, leerQueMover, nivelValido, numerosNivel, codigoUbicacion, describirUbicacion, encajar, huecoLibre, huella, rejillaBalda, sePisan, limpiarDisposicion, nivelesMueble, nombreNivel, PLANO_LOCAL, siguienteCodigoMueble, siguienteLetra, zonaEnPunto, ZONAS_INICIALES, type Pt } from '../src/ubicaciones';
 
 const zonas = ZONAS_INICIALES.map((z, i) => ({ ...z, id: i + 1 }));
 
@@ -15,7 +15,7 @@ describe('ubicaciones', () => {
 	it('la zona de un punto del plano', () => {
 		expect(zonaEnPunto(1, 2, zonas)?.codigo).toBe('EN');
 		expect(zonaEnPunto(6, 6, zonas)?.codigo).toBe('Z2');
-		expect(zonaEnPunto(1, 13, zonas)?.codigo).toBe('EL');
+		expect(zonaEnPunto(1, 13, zonas)?.codigo).toBe('AM');
 		expect(zonaEnPunto(5, 15.8, zonas)?.codigo).toBe('BA');
 		expect(zonaEnPunto(20, 20, zonas)).toBeNull();
 	});
@@ -44,67 +44,8 @@ describe('contenedores', () => {
 		const muebles = [{ id: 7, codigo: 'E1', nombre: 'Estantería', tipo: 'estanteria' as const, zonaId: 5 }];
 		const conts = [{ id: 3, letra: 'B', nombre: 'Electricidad', tipo: 'cubo' as const }];
 		const d = describirUbicacion({ zonaId: 5, muebleId: 7, nivel: 2, contenedorId: 3 }, zonas, muebles, conts);
-		expect(d.codigo).toBe('EL·E1·2·B');
-		expect(d.texto).toBe('Electrónica · Estantería E1 · balda 2 · Cubo B (Electricidad)');
-	});
-});
-
-describe('camino desde la persiana', () => {
-	const P = PLANO_LOCAL;
-	const zona = (c: string) => zonas.find((z) => z.codigo === c)!;
-	// ¿Se cortan dos segmentos?
-	const corta = (a: Pt, b: Pt, c: Pt, d: Pt) => {
-		const o = (p: Pt, q: Pt, r: Pt) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
-		return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
-	};
-	const tabiques = P.tabiques.map((w) => [{ x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }] as const);
-	const muebles = [
-		{ x: 0.6, y: 14.26, ancho: 2.6, fondo: 0.7, girado: false, zona: 'EL' },
-		{ x: 3.92, y: 14.51, ancho: 0.85, fondo: 0.45, girado: false, zona: 'LI' },
-		{ x: 6.53, y: 12.45, ancho: 2.3, fondo: 0.7, girado: true, zona: 'LI' },
-		{ x: 3.6, y: 9.55, ancho: 0.8, fondo: 0.45, girado: true, zona: 'Z2' },
-		{ x: 3.59, y: 6.75, ancho: 0.8, fondo: 0.46, girado: true, zona: 'Z1' },
-		{ x: 1.2, y: 12.2, ancho: 1, fondo: 0.45, girado: false, zona: 'EL' },
-		{ x: 4.05, y: 0.3, ancho: 1.85, fondo: 0.7, girado: false, zona: 'PM' },
-		{ x: 0.45, y: 10.9, ancho: 2, fondo: 0.7, girado: false, zona: 'Z1' }
-	];
-	it('no atraviesa los tabiques de electrónica y acaba delante del mueble', () => {
-		for (const m of muebles) {
-			const h = huella(m);
-			const r = caminoEnLocal(h, { mueble: true, zona: zona(m.zona) });
-			for (let i = 1; i < r.length; i++) for (const [a, b] of tabiques) expect(corta(r[i - 1], r[i], a, b)).toBe(false);
-			const fin = r[r.length - 1];
-			// Fuera del mueble y a menos de medio metro
-			expect(fin.x >= h.x && fin.x <= h.x + h.ancho && fin.y >= h.y && fin.y <= h.y + h.alto).toBe(false);
-			expect(Math.min(Math.abs(fin.x - h.x), Math.abs(fin.x - h.x - h.ancho), Math.abs(fin.y - h.y), Math.abs(fin.y - h.y - h.alto))).toBeLessThan(0.5);
-		}
-	});
-	it('a una estantería entre otras dos llega por el frente que da a su zona, no por el canto tapado', () => {
-		const e3 = huella({ x: 3.62, y: 8.55, ancho: 0.9, fondo: 0.4, girado: true });
-		const e2 = huella({ x: 3.62, y: 9.45, ancho: 0.9, fondo: 0.4, girado: true });
-		const e1 = huella({ x: 3.62, y: 10.35, ancho: 0.9, fondo: 0.4, girado: true });
-		const r = caminoEnLocal(e2, { mueble: true, zona: zona('Z2'), otros: [e3, e1] });
-		const fin = r.at(-1)!;
-		expect(fin.x).toBeGreaterThan(e2.x + e2.ancho);
-		expect(fin.x - (e2.x + e2.ancho)).toBeLessThan(0.1);
-		expect(fin.y).toBeGreaterThan(e2.y);
-		expect(fin.y).toBeLessThan(e2.y + e2.alto);
-		for (const p of r) for (const o of [e3, e1]) expect(p.x > o.x && p.x < o.x + o.ancho && p.y > o.y && p.y < o.y + o.alto).toBe(false);
-	});
-	it('a electrónica entra por su puerta; al baño, por la corredera del fondo', () => {
-		const r = caminoEnLocal(huella(muebles[0]), { mueble: true, zona: zona('EL') });
-		const pe = P.puertaElectronica;
-		// Cruza el tabique con limpieza justo por la puerta
-		const cruza = r.slice(1).some((p, i) => {
-			const a = r[i];
-			if ((a.x - pe.x) * (p.x - pe.x) >= 0) return false;
-			const y = a.y + ((p.y - a.y) * (pe.x - a.x)) / (p.x - a.x);
-			return y > pe.desde && y < pe.hasta;
-		});
-		expect(cruza).toBe(true);
-		const ct = caminoEnLocal(zona('BA'), { mueble: false });
-		expect(ct.at(-1)!.x).toBeGreaterThan(P.puertaFondo.desde);
-		expect(ct.at(-1)!.x).toBeLessThan(P.puertaFondo.hasta);
+		expect(d.codigo).toBe('AM·E1·2·B');
+		expect(d.texto).toBe('Almacén y soldadura · Estantería E1 · balda 2 · Cubo B (Electricidad)');
 	});
 });
 
@@ -221,20 +162,5 @@ describe('filtro de listas por palabras', () => {
 		expect(encaja('broca madera', t)).toBe(false);
 		expect(encaja('', t)).toBe(true);
 		expect(encaja('dinamometrica', 'Llave dinamométrica Facom')).toBe(true);
-	});
-});
-
-describe('el altillo', () => {
-	it('se sube por la escalera del fondo y el camino acaba delante del mueble', () => {
-		const zona = { x: 3.4, y: 7.9, ancho: 3.77, alto: 3.56 };
-		const c = caminoEnLocal({ x: 6.25, y: 11, ancho: 0.9, alto: 0.4 }, { mueble: true, zona, altillo: true });
-		const e = PLANO_LOCAL.escalera;
-		const enEje = (p: Pt) => p.x > e.x && p.x < e.x + e.ancho;
-		// Pasa por el pie y por la cabeza de la escalera, en ese orden
-		const pie = c.findIndex((p) => p.y > e.y + e.alto && enEje(p));
-		expect(pie).toBeGreaterThan(0);
-		expect(c[pie + 1].y).toBeLessThan(e.y);
-		expect(enEje(c[pie + 1])).toBe(true);
-		expect(Math.hypot(c.at(-1)!.x - 6.7, c.at(-1)!.y - 11.2)).toBeLessThan(0.6);
 	});
 });

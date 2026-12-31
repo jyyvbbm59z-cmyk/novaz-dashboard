@@ -6,8 +6,11 @@
 	import Hoja from '$comp/Hoja.svelte';
 	import LocalizarHoja from '$comp/LocalizarHoja.svelte';
 	import { accion, enviar } from '$lib/enviar';
-	import { buscarInventario, describirMedida, elegirDinamometrica, leerPar, PLANTAS, resolverHerramienta, sinVolver, type LineaFaena } from '@novaz/core';
-	import { Check, ChevronDown, CircleCheck, Hand, MapPin, PackageOpen, Plus, Search, ShoppingCart, Trash2, Undo2 } from '@lucide/svelte';
+	import { onMount } from 'svelte';
+	import Recorrido3D from '$comp/Recorrido3D.svelte';
+	import { vista } from '$lib/vista3d.svelte';
+	import { buscarInventario, describirMedida, elegirDinamometrica, leerPar, ordenDeRecogida, PLANTAS, resolverHerramienta, sinVolver, type LineaFaena } from '@novaz/core';
+	import { Box, Check, ChevronDown, CircleCheck, Hand, MapPin, PackageOpen, Plus, Search, ShoppingCart, Trash2, Undo2 } from '@lucide/svelte';
 
 	let { data } = $props();
 	const f = $derived(data.faena);
@@ -44,6 +47,11 @@
 	// Sacar o devolver: si ya está todo fuera, se abre en devolver
 	let modo = $state<'sacar' | 'devolver'>((() => (data.faena.lineas.some((l) => l.vuelta) ? 'devolver' : 'sacar'))());
 	const enLista = $derived(modo === 'sacar' ? conSitio : devolver);
+	// En qué orden pasar por los muebles andando lo menos posible. Se calcula en el aparato: en el servidor saldría caro
+	let listo = $state(false);
+	onMount(() => void (listo = true));
+	const muebleIds = $derived([...new Set(conSitio.flatMap((x) => x.a!.muebleId ?? []))].join());
+	const orden = $derived(new Map(listo && muebleIds ? ordenDeRecogida(muebleIds.split(',').map(Number), data.plano.muebles, data.plano.zonas).map((id, i) => [id, i]) : []));
 	const grupos = $derived.by(() => {
 		const m = new Map<string, { titulo: string; codigo: string | null; orden: number; planta: number; filas: Fila[] }>();
 		for (const x of enLista) {
@@ -51,13 +59,19 @@
 			const mueble = data.plano.muebles.find((y) => y.id === a.muebleId);
 			const zona = data.plano.zonas.find((z) => z.id === (mueble ? mueble.zonaId : a.zonaId));
 			const clave = mueble ? `m${mueble.id}` : zona ? `z${zona.id}` : 'nada';
-			const g = m.get(clave) ?? { titulo: mueble?.nombre ?? zona?.nombre ?? (a.ubicacion ? 'Sin sitio en el plano' : 'Sin sitio'), codigo: mueble ? `${zona ? `${zona.codigo}·` : ''}${mueble.codigo}` : (zona?.codigo ?? null), orden: a.orden, planta: a.planta, filas: [] };
+			const g = m.get(clave) ?? { titulo: mueble?.nombre ?? zona?.nombre ?? (a.ubicacion ? 'Sin sitio en el plano' : 'Sin sitio'), codigo: mueble ? `${zona ? `${zona.codigo}·` : ''}${mueble.codigo}` : (zona?.codigo ?? null), orden: a.muebleId != null ? (orden.get(a.muebleId) ?? 999) : 1000, planta: a.planta, filas: [] };
 			g.filas.push(x);
 			m.set(clave, g);
 		}
 		for (const g of m.values()) g.filas.sort((x, y) => (x.a!.nivel ?? 99) - (y.a!.nivel ?? 99) || x.a!.nombre.localeCompare(y.a!.nombre, 'es'));
 		return [...m.values()].sort((a, b) => a.orden - b.orden);
 	});
+	// El mismo orden, volando de una cosa a otra
+	let hRecorrido = $state(false);
+	const paradas = $derived([...new Map(grupos.flatMap((g) => g.filas).filter((x) => x.a!.muebleId || x.a!.zonaId).map((x) => [x.a!.id, x.a!])).values()]);
+	const campoModo = $derived(modo === 'sacar' ? ('sacada' as const) : ('vuelta' as const));
+	const hechoRecorrido = (id: number) => enLista.filter((x) => x.a!.id === id).every((x) => x.l[campoModo]);
+	const hacerRecorrido = (id: number) => enLista.filter((x) => x.a!.id === id && !x.l[campoModo]).forEach((x) => void marcar(x, campoModo));
 	const n = (x: number) => x.toLocaleString('es-ES', { maximumFractionDigits: 2 });
 	const ESTADO: Record<string, string> = { reparar: 'a reparar', prestada: 'prestada', perdida: 'no la encontrabas', baja: 'de baja' };
 
@@ -134,6 +148,10 @@
 				</div>
 				<button class="btn h-11" onclick={() => ((buscaAnadir = ''), (hAnadir = true))}><Plus size={16} /> Añadir</button>
 			</div>
+		{/if}
+
+		{#if abierta && vista.puede && paradas.some((p) => !hechoRecorrido(p.id))}
+			<button class="btn btn-acento h-12" onclick={() => (hRecorrido = true)}><Box size={18} /> {modo === 'sacar' ? 'Recorrido para sacarlo' : 'Recorrido para devolverlo'}</button>
 		{/if}
 
 		{#each grupos as g (g.codigo ?? g.titulo)}
@@ -295,4 +313,5 @@
 	</form>
 </Hoja>
 
+<Recorrido3D bind:abierto={hRecorrido} {paradas} articulos={data.articulos} plano={data.plano} hecho={hechoRecorrido} alHacer={hacerRecorrido} texto={modo === 'sacar' ? 'Ya lo tengo' : 'Ya está en su sitio'} alFallar={() => ((hRecorrido = false), (vista.puede = false))} />
 <LocalizarHoja bind:abierta={hLoc} articulo={localizado} articulos={data.articulos} plano={data.plano} />

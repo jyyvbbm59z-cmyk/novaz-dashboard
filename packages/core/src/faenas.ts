@@ -2,7 +2,6 @@
 // Y al cerrarla, que todo lo que salió haya vuelto a su sitio (como el control de herramienta en aviación).
 import { articuloCoincide } from './inventario';
 import { elegirDinamometrica, herramientasPara, leerPar, medidaPedida, type Medida } from './medidas';
-import { caminoEnLocal, huella, type Pt, type Rect } from './ubicaciones';
 
 export interface LineaFaena {
 	clase: 'herramienta' | 'par' | 'recambio';
@@ -172,22 +171,6 @@ export function lineasDeRecambios<A extends ArticuloFaena>(piezas: string[], veh
 		const tengo = Math.max(a?.cantidad ?? 0, 0);
 		return [{ clase: 'recambio' as const, texto: a?.nombre ?? pieza, articuloId: a?.id ?? null, detalle: referencia, necesita, unidad: a?.unidad ?? (litros ? 'L' : 'ud'), sacada: false, vuelta: false, tengo, falta: tengo < necesita }];
 	});
-}
-
-// ─── El recorrido ────────────────────────────────────────────────────────────
-
-export const largoCamino = (pts: Pt[]) => pts.reduce((t, p, i) => (i ? t + Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) : 0), 0);
-
-/** En qué orden pasar por los muebles, de la persiana hacia dentro y el altillo al final: Map de mueble a posición. */
-export function ordenRecorrido(
-	muebles: { id: number; zonaId: number | null; x: number; y: number; ancho: number; fondo: number; girado: boolean }[],
-	zonas: (Rect & { id: number; planta: number })[]
-): Map<number, number> {
-	const conLargo = muebles.map((m) => {
-		const zona = zonas.find((z) => z.id === m.zonaId) ?? null;
-		return { id: m.id, planta: zona?.planta ?? 0, largo: largoCamino(caminoEnLocal(huella(m), { mueble: true, zona, altillo: (zona?.planta ?? 0) > 0 })) };
-	});
-	return new Map(conLargo.sort((a, b) => a.planta - b.planta || a.largo - b.largo).map((m, i) => [m.id, i]));
 }
 
 // ─── Cierre ──────────────────────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { claveEquivalencia, herramientasFuera, lineasDePares, lineasDeRecambios, ordenRecorrido, piezasDeTitulo, resolverHerramienta, sinVolver, type ArticuloFaena, type LineaFaena } from '../src/faenas';
+import { claveEquivalencia, herramientasFuera, lineasDePares, lineasDeRecambios, piezasDeTitulo, resolverHerramienta, sinVolver, type ArticuloFaena, type LineaFaena } from '../src/faenas';
+import { ordenDeRecogida } from '../src/rutas';
 
 const art = (o: Partial<ArticuloFaena>): ArticuloFaena => ({ id: 1, tipo: 'herramienta', nombre: 'x', marca: null, referencia: null, categoria: null, alias: null, estado: 'ok', unidad: 'ud', cantidad: 1, vehiculoIds: [], medidas: [], notas: null, ...o });
 const TALLER = [
@@ -53,8 +54,8 @@ describe('preparar una faena', () => {
 			{ id: 2, x: 3.4, y: 7.9, ancho: 3.77, alto: 3.56, planta: 1 }
 		];
 		const m = (id: number, zonaId: number, x: number, y: number) => ({ id, zonaId, x, y, ancho: 0.9, fondo: 0.4, girado: false });
-		const o = ordenRecorrido([m(1, 2, 5, 8.1), m(2, 1, 0.3, 11), m(3, 1, 0.3, 5)], zonas);
-		expect([...o.entries()].sort((a, b) => a[1] - b[1]).map(([id]) => id)).toEqual([3, 2, 1]);
+		const o = ordenDeRecogida([1, 2, 3, 2], [m(1, 2, 5, 8.1), m(2, 1, 0.3, 11), m(3, 1, 0.3, 5)], zonas);
+		expect(o).toEqual([3, 2, 1]);
 	});
 	it('al cerrar cuenta lo que no ha vuelto; los recambios no vuelven', () => {
 		const l = (o: Partial<LineaFaena>): LineaFaena => ({ clase: 'herramienta', texto: 'x', articuloId: 1, detalle: null, sacada: true, vuelta: false, ...o });

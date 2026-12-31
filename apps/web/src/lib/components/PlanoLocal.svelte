@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Plano del local a escala (metros): muros, pilares, entradas, zonas y muebles.
 	// En modo edición los muebles se arrastran y tocar un hueco propone un mueble nuevo ahí.
-	import { cajaCamara, huella, plantaDe, PLANO_LOCAL as P, VISTA_ALTILLO, VISTA_PLANO, type Rect } from '@novaz/core';
+	import { cajaCamara, enPlano, huella, OBJETOS_TALLER, plantaDe, PLANO_LOCAL as P, VISTA_ALTILLO, VISTA_PLANO, yFachada as yF, type Rect } from '@novaz/core';
 	import { prefersReducedMotion, Tween } from 'svelte/motion';
 	import { cubicInOut } from 'svelte/easing';
 	import type { Mueble, Zona } from '@novaz/core/schema';
@@ -76,26 +76,30 @@
 	const yEscalera = $derived(ES.y + ES.alto + (horizontal ? 0.5 : 0.25));
 	const peldanos = Array.from({ length: 5 }, (_, i) => ES.y + (ES.alto * (i + 1)) / 6);
 
-	const yF = (x: number) => P.fachada.izq.y + ((P.fachada.der.y - P.fachada.izq.y) * x) / P.ancho;
+	const EX = P.fachada.escalon.x;
+	/** Por la fachada de `a` a `b`, con su escalón. */
+	const fachada = (a: number, b: number) => `${a} ${yF(a)}${a < EX && b >= EX ? ` L${EX} ${yF(EX - 0.001)} L${EX} ${yF(EX)}` : ''} L${b} ${yF(b)}`;
+	/** Lo demás que hay en esta planta (sofá, frigorífico, lavabo…), de fondo. */
+	const objetos = $derived(OBJETOS_TALLER.filter((o) => o.planta === planta && enPlano(o)));
 	/** Etiqueta de una zona, centrada en ella: el círculo con el código y, debajo, el nombre. */
 	function etiquetaZona(z: Rect) {
 		return { cx: z.x + z.ancho / 2, cy: z.y + z.alto / 2 };
 	}
 	const C = P.cuarto;
-	const PE = P.puertaElectronica;
-	const interior = `M0 ${yF(0)} L${P.ancho} ${yF(P.ancho)} L${P.ancho} ${P.fondo} L0 ${P.fondo} Z M${C.x} ${C.y} h${C.ancho} v${C.alto} h${-C.ancho} Z`;
+	const PE = P.puertaAlmacen;
+	const interior = `M${fachada(0, P.ancho)} L${P.ancho} ${P.fondo} L0 ${P.fondo} Z M${C.x} ${C.y} h${C.ancho} v${C.alto} h${-C.ancho} Z`;
 	const muros = [
 		`M${P.entrada.desde} ${yF(P.entrada.desde)} L0 ${yF(0)} L0 ${P.fondo} L${P.puertaFondo.desde} ${P.fondo}`,
-		`M${P.entrada.hasta} ${yF(P.entrada.hasta)} L${P.ancho} ${yF(P.ancho)} L${P.ancho} ${C.y + C.alto} L${C.x} ${C.y + C.alto} L${C.x} ${P.fondo}`,
+		`M${fachada(P.entrada.hasta, P.ancho)} L${P.ancho} ${C.y + C.alto} L${C.x} ${C.y + C.alto} L${C.x} ${P.fondo}`,
 		`M${P.puertaFondo.hasta} ${P.fondo} L${P.ancho} ${P.fondo}`
 	];
 	// Cada planta tiene su dibujo y su encuadre: el altillo no se pinta encima de la planta baja
 	const VB = $derived(planta ? VISTA_ALTILLO : VISTA_PLANO);
 	const cajaDe = (r: Rect | null) => cajaCamara(r, 1, VB);
 	const vista = new Tween((() => VB)(), { easing: cubicInOut });
-	const plataforma = `M${AL.x} ${yF(AL.x)} L${P.ancho} ${yF(P.ancho)} L${P.ancho} ${AL.y + AL.alto} L${AL.x} ${AL.y + AL.alto} Z`;
+	const plataforma = `M${fachada(AL.x, P.ancho)} L${P.ancho} ${AL.y + AL.alto} L${AL.x} ${AL.y + AL.alto} Z`;
 	const finAltillo = AL.y + AL.alto;
-	const muroAltillo = `M${AL.x} ${yF(AL.x)} L${P.ancho} ${yF(P.ancho)} L${P.ancho} ${finAltillo}`;
+	const muroAltillo = `M${fachada(AL.x, P.ancho)} L${P.ancho} ${finAltillo}`;
 	const barandilla = `M${AL.x} ${yF(AL.x) + P.muro / 2} L${AL.x} ${finAltillo} L${ES.x} ${finAltillo} M${ES.x + ES.ancho} ${finAltillo} L${P.ancho - P.muro / 2} ${finAltillo}`;
 	const pilaresAltillo = [...P.pilares, ...P.pilastras].filter((p) => p.x + p.ancho > AL.x && p.y + p.alto < finAltillo);
 	$effect(() => {
@@ -249,15 +253,15 @@
 		{#each muros as d (d)}<path {d} fill="none" stroke="var(--texto-2)" stroke-width={P.muro} stroke-linejoin="miter" />{/each}
 		<line x1={P.entrada.desde} y1={yF(P.entrada.desde)} x2={P.entrada.hasta} y2={yF(P.entrada.hasta)} stroke="var(--texto-3)" stroke-width="0.05" stroke-dasharray="0.15 0.1" />
 		{#each [...P.pilares, ...P.pilastras] as p, i (i)}<rect x={p.x} y={p.y} width={p.ancho} height={p.alto} fill="var(--texto-2)" />{/each}
-		<!-- Tabiques del cuarto de electrónica y su puerta -->
+		<!-- Tabiques del almacén y su puerta -->
 		{#each P.tabiques as w, i (i)}<line x1={w.x1} y1={w.y1} x2={w.x2} y2={w.y2} stroke="var(--texto-2)" stroke-width="0.1" stroke-linecap="square" />{/each}
-		<!-- Puerta de electrónica: abre hacia dentro a izquierdas (bisagra abajo) -->
+		<!-- Puerta del almacén: abre hacia dentro (bisagra en el fondo) -->
 		<path d="M{PE.x} {PE.desde} A{PE.hasta - PE.desde} {PE.hasta - PE.desde} 0 0 0 {PE.x - (PE.hasta - PE.desde)} {PE.hasta} L{PE.x} {PE.hasta}" fill="none" stroke="var(--texto-3)" stroke-width="0.025" />
 		<!-- Puerta corredera del baño: la hoja va por delante del muro -->
 		<line x1={P.puertaFondo.desde - 0.05} y1={P.fondo - 0.16} x2={P.puertaFondo.hasta + 0.05} y2={P.fondo - 0.16} stroke="var(--texto-3)" stroke-width="0.05" />
 		<line x1={P.puertaFondo.hasta + 0.05} y1={P.fondo - 0.16} x2={P.puertaFondo.hasta + 0.6} y2={P.fondo - 0.16} stroke="var(--texto-3)" stroke-width="0.02" stroke-dasharray="0.06 0.05" />
 		{#if !compacto}
-			<text x={(P.entrada.desde + P.entrada.hasta) / 2} y={yF(2) - 0.32} text-anchor="middle" class="cota">ENTRADA · 3,00 m</text>
+			<text x={(P.entrada.desde + P.entrada.hasta) / 2} y={yF(2) - 0.32} text-anchor="middle" class="cota">ENTRADA · {m2(P.entrada.hasta - P.entrada.desde)} m</text>
 			<text x={P.ancho + 0.3} y={P.fondo / 2} text-anchor="middle" class="cota" transform={recto(P.ancho + 0.3, P.fondo / 2, 90)}>{m2(P.fondo)} m</text>
 			<text x={-0.27} y={P.fondo / 2} text-anchor="middle" class="cota" transform={recto(-0.27, P.fondo / 2, -90)}>{m2(P.fondo - yF(0))} m</text>
 			<text x={C.x / 2} y={P.fondo + 0.42} text-anchor="middle" class="cota">← {m2(P.ancho)} m →</text>
@@ -270,6 +274,13 @@
 		<g class="pointer-events-none">
 			<rect x={ES.x} y={ES.y} width={ES.ancho} height={ES.alto} fill="var(--superficie-3)" stroke="var(--texto-3)" stroke-width="0.03" />
 			{#each peldanos as y (y)}<line x1={ES.x} y1={y} x2={ES.x + ES.ancho} y2={y} stroke="var(--texto-3)" stroke-width="0.02" />{/each}
+		</g>
+	{/if}
+
+	<!-- Lo que hay además de los muebles con cosas -->
+	{#if !animando}
+		<g class="pointer-events-none">
+			{#each objetos as o, i (i)}<rect x={o.x - o.ancho / 2} y={o.y - o.fondo / 2} width={o.ancho} height={o.fondo} rx="0.05" transform={o.angulo ? `rotate(${-o.angulo} ${o.x} ${o.y})` : undefined} class="objeto" />{/each}
 		</g>
 	{/if}
 
@@ -299,14 +310,18 @@
 		{@const color = z?.color ?? 'var(--texto-3)'}
 		{@const res = resaltados.includes(m.id)}
 		{@const r = rotulo(h, m.codigo)}
+		{@const enDiagonal = m.angulo != null && m.angulo % 90 !== 0}
+		{@const c = enDiagonal ? { x: h.x + h.ancho / 2 - m.ancho / 2, y: h.y + h.alto / 2 - m.fondo / 2, ancho: m.ancho, alto: m.fondo } : h}
+		{@const g = enDiagonal ? `rotate(${-m.angulo!} ${h.x + h.ancho / 2} ${h.y + h.alto / 2})` : undefined}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<g class="mueble {editable ? 'cursor-move' : 'cursor-pointer'} {res ? 'resaltado' : ''}" onpointerdown={(e) => empezar(e, m)}>
 			<rect x={h.x - 0.12} y={h.y - 0.12} width={h.ancho + 0.24} height={h.alto + 0.24} fill="transparent" />
 			<rect
-				x={h.x}
-				y={h.y}
-				width={h.ancho}
-				height={h.alto}
+				x={c.x}
+				y={c.y}
+				width={c.ancho}
+				height={c.alto}
+				transform={g}
 				rx="0.04"
 				fill={color}
 				fill-opacity={seleccion === m.id || res ? 0.85 : 0.45}
@@ -336,6 +351,13 @@
 	.plano {
 		--trama-plano: color-mix(in oklab, var(--texto) 9%, transparent);
 		font-family: var(--font-sans);
+	}
+	.objeto {
+		fill: var(--superficie-3);
+		fill-opacity: 0.55;
+		stroke: var(--texto-3);
+		stroke-opacity: 0.45;
+		stroke-width: 0.015;
 	}
 	.letra-zona {
 		font-weight: 800;
