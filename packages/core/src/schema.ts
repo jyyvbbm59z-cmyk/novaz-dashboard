@@ -453,6 +453,9 @@ export const facturas = sqliteTable(
 
 export const TIPOS_ARTICULO = ['herramienta', 'recambio', 'consumible'] as const;
 export type TipoArticulo = (typeof TIPOS_ARTICULO)[number];
+/** Por qué está algo «de paso» en el taller (null = vive aquí). */
+export const MOTIVOS_PASO = ['montar', 'casa', 'devolver'] as const;
+export type MotivoPaso = (typeof MOTIVOS_PASO)[number];
 export const ESTADOS_HERRAMIENTA = ['ok', 'reparar', 'prestada', 'perdida', 'baja'] as const;
 export type EstadoHerramienta = (typeof ESTADOS_HERRAMIENTA)[number];
 
@@ -581,6 +584,11 @@ export const articulos = sqliteTable(
 		controlMeses: integer('control_meses'),
 		/** Caduca (líquido de frenos, selladores, parches…). */
 		caducidad: text('caducidad'),
+		/** De paso: por qué está aquí y hasta qué día (null = vive aquí). */
+		paso: text('paso', { enum: MOTIVOS_PASO }),
+		hasta: text('hasta'),
+		/** Avería o mejora para la que se compró. */
+		pendienteId: integer('pendiente_id').references(() => pendientes.id, { onDelete: 'set null' }),
 		creado: creado()
 	},
 	(t) => [index('articulos_tipo_idx').on(t.tipo)]
@@ -633,6 +641,10 @@ export const faenas = sqliteTable('faenas', {
 	/** Procedimientos y revisiones de los que salió: sus pasos se siguen desde aquí y al cerrar cuentan como hechas. */
 	procedimientoIds: text('procedimiento_ids', { mode: 'json' }).$type<number[]>().notNull().default([]),
 	planIds: text('plan_ids', { mode: 'json' }).$type<number[]>().notNull().default([]),
+	/** Averías y mejoras que se arreglan en esta faena: al cerrarla quedan hechas. */
+	pendienteIds: text('pendiente_ids', { mode: 'json' }).$type<number[]>().notNull().default([]),
+	/** El día que se va a hacer. */
+	fecha: text('fecha'),
 	lineas: text('lineas', { mode: 'json' }).$type<LineaFaena[]>().notNull().default([]),
 	/** Fecha en que se cerró (null = abierta). */
 	cerrada: text('cerrada'),

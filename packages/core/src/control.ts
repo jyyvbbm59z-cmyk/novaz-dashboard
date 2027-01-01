@@ -18,6 +18,8 @@ export interface ArticuloControl {
 	notas: string | null;
 	muebleId: number | null;
 	zonaId: number | null;
+	/** De paso: no es del taller, así que no se le pide mínimo. */
+	paso?: string | null;
 }
 export interface ControlHecho {
 	articuloId: number;
@@ -110,7 +112,7 @@ export function revisarInventario<A extends ArticuloControl>(articulos: A[], con
 		perdidas,
 		reparar,
 		bajos: gastables.filter((a) => bajoMinimo(a, a.cantidad)),
-		sinMinimo: gastables.filter((a) => a.stockMinimo == null),
+		sinMinimo: gastables.filter((a) => a.stockMinimo == null && !a.paso && !(a.tipo === 'recambio' && a.cantidad <= 0)),
 		repetidos: [...porNombre.entries()].filter(([, l]) => l.length > 1).map(([nombre, lista]) => ({ nombre: nombre.charAt(0).toUpperCase() + nombre.slice(1), lista })),
 		malTipo: vivos.flatMap((a) => {
 			const seria = tipoSospechoso(a);

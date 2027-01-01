@@ -2,6 +2,7 @@
 // al cerrarla, que todo haya vuelto y lo gastado se descuente.
 import {
 	adivinarTipo,
+	analizarMejora,
 	cargarAlertas,
 	claveEquivalencia,
 	expandirIncluidos,
@@ -15,7 +16,7 @@ import {
 } from '@novaz/core';
 import * as s from '@novaz/core/schema';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
-import { guardarEntrada } from './acciones';
+import { aplicarMejora, cerrarPendiente, guardarEntrada } from './acciones';
 import { ErrorFormulario, leer } from './form';
 import { cargarInventario } from './inventario';
 import { esAjeno, soloVisibles, veVehiculo } from './usuarios';
@@ -37,11 +38,12 @@ export async function cargarFaenas(locals: Locals) {
 export async function opcionesFaena(locals: Locals) {
 	if (!conVehiculos(locals)) return [];
 	const { db, hoy } = locals;
-	const [vehiculos, procs, alertas, estados] = await Promise.all([
+	const [vehiculos, procs, alertas, estados, pendientes] = await Promise.all([
 		db.select({ id: s.vehiculos.id, alias: s.vehiculos.alias, estadoId: s.vehiculos.estadoId }).from(s.vehiculos).orderBy(asc(s.vehiculos.alias)),
 		db.select({ id: s.procedimientos.id, vehiculoId: s.procedimientos.vehiculoId, titulo: s.procedimientos.titulo, tiempoMin: s.procedimientos.tiempoMin, herramientas: s.procedimientos.herramientas }).from(s.procedimientos).orderBy(asc(s.procedimientos.titulo)),
 		cargarAlertas(db, { hoy, urgenteDias: locals.ajustes.urgenteDias, incluirOk: true }),
-		db.select({ id: s.estados.id, final: s.estados.final }).from(s.estados)
+		db.select({ id: s.estados.id, final: s.estados.final }).from(s.estados),
+		db.select({ id: s.pendientes.id, vehiculoId: s.pendientes.vehiculoId, titulo: s.pendientes.titulo, tipo: s.pendientes.tipo }).from(s.pendientes).where(eq(s.pendientes.estado, 'pendiente')).orderBy(asc(s.pendientes.tipo), asc(s.pendientes.fechaDetectado))
 	]);
 	const finales = new Set(estados.filter((e) => e.final).map((e) => e.id));
 	const PESO: Record<string, number> = { vencido: 0, urgente: 1, pronto: 2, ok: 3 };
@@ -50,6 +52,7 @@ export async function opcionesFaena(locals: Locals) {
 		.map((v) => ({
 			id: v.id,
 			alias: v.alias,
+			pendientes: pendientes.filter((p) => p.vehiculoId === v.id).map(({ id, titulo, tipo }) => ({ id, titulo, tipo })),
 			// Sin herramientas apuntadas no hay nada que preparar
 			procedimientos: procs.filter((p) => p.vehiculoId === v.id && p.herramientas.length).map((p) => ({ id: p.id, titulo: p.titulo, tiempoMin: p.tiempoMin })),
 			revisiones: alertas
@@ -71,13 +74,17 @@ export async function crearFaena(locals: Locals, fd: FormData): Promise<number> 
 	const vehiculoId = conVehiculos(locals) ? f.idOpcional('vehiculoId') : null;
 	if (vehiculoId && !veVehiculo(locals.yo, vehiculoId)) throw new ErrorFormulario('Ese vehículo no es tuyo');
 	const ids = (k: string) => [...new Set(f.lista(k).map(Number).filter(Number.isInteger))];
-	const [procs, planes, ficha, articulos, equivalencias] = await Promise.all([
+	const [procs, planes, ficha, articulos, equivalencias, pendientes, compras] = await Promise.all([
 		vehiculoId && ids('procIds').length ? db.select().from(s.procedimientos).where(and(eq(s.procedimientos.vehiculoId, vehiculoId), inArray(s.procedimientos.id, ids('procIds')))) : [],
 		vehiculoId && ids('planIds').length ? db.select().from(s.planesMantenimiento) : [],
 		vehiculoId ? db.select({ clave: s.datosTecnicos.clave, valor: s.datosTecnicos.valor }).from(s.datosTecnicos).where(eq(s.datosTecnicos.vehiculoId, vehiculoId)) : [],
 		cargarInventario(db),
-		equivalenciasDe(db)
+		equivalenciasDe(db),
+		vehiculoId && ids('pendIds').length ? db.select().from(s.pendientes).where(and(eq(s.pendientes.vehiculoId, vehiculoId), eq(s.pendientes.estado, 'pendiente'), inArray(s.pendientes.id, ids('pendIds')))) : [],
+		vehiculoId && ids('pendIds').length ? db.select().from(s.listaCompra).where(and(inArray(s.listaCompra.pendienteId, ids('pendIds')), eq(s.listaCompra.comprado, false))) : []
 	]);
+	const fecha = f.fecha('fecha');
+	if (fecha && fecha < locals.hoy) throw new ErrorFormulario('Ese día ya ha pasado');
 	const planIds = ids('planIds').filter((id) => planes.some((p) => p.id === id));
 	// Hacer la I3 es hacer también la I2 y la I1
 	const conIncluidos = new Set(expandirIncluidos(planIds, planes));
@@ -86,7 +93,7 @@ export async function crearFaena(locals: Locals, fd: FormData): Promise<number> 
 		.map((x) => x.trim())
 		.filter(Boolean)
 		.slice(0, 60);
-	if (!procs.length && !planIds.length && !extras.length) throw new ErrorFormulario('Elige qué vas a hacer o escribe lo que necesitas');
+	if (!procs.length && !planIds.length && !pendientes.length && !extras.length) throw new ErrorFormulario('Elige qué vas a hacer o escribe lo que necesitas');
 
 	const pares = lineasDePares(procs.flatMap((p) => p.pasos), articulos);
 	const lineas: LineaFaena[] = [];
@@ -109,13 +116,36 @@ export async function crearFaena(locals: Locals, fd: FormData): Promise<number> 
 	];
 	const recambios = lineasDeRecambios(piezas, vehiculoId ?? 0, articulos, Object.fromEntries(ficha.map((d) => [d.clave, d.valor]))).map(({ tengo: _t, falta: _f, ...l }) => l);
 
-	const titulos = [...procs.map((p) => p.titulo), ...planes.filter((p) => planIds.includes(p.id)).map((p) => (p.codigo ? `${p.codigo} · ${p.nombre}` : p.nombre))];
+	// De cada avería, lo que ya está comprado (y dónde) y lo que falta por comprar
+	const pendIds = pendientes.map((p) => p.id);
+	const delArreglo = [
+		...articulos
+			.filter((a) => a.pendienteId && pendIds.includes(a.pendienteId) && a.cantidad > 0 && a.estado !== 'baja')
+			.map((a) => linea({ clase: 'recambio', texto: a.nombre, articuloId: a.id, necesita: a.cantidad, unidad: a.unidad })),
+		...compras.map((c) => linea({ clase: 'recambio', texto: c.texto, articuloId: c.articuloId, necesita: c.cantidad ?? 1, unidad: c.unidad }))
+	];
+
+	const titulos = [...pendientes.map((p) => p.titulo), ...procs.map((p) => p.titulo), ...planes.filter((p) => planIds.includes(p.id)).map((p) => (p.codigo ? `${p.codigo} · ${p.nombre}` : p.nombre))];
 	const titulo = f.texto('titulo') ?? (titulos.length ? titulos.slice(0, 2).join(' + ') + (titulos.length > 2 ? ` y ${titulos.length - 2} más` : '') : extras.slice(0, 2).join(', '));
 	const [n] = await db
 		.insert(s.faenas)
-		.values({ titulo: titulo.slice(0, 120), vehiculoId, procedimientoIds: procs.map((p) => p.id), planIds, lineas: [...lineas, ...pares, ...recambios] })
+		.values({ titulo: titulo.slice(0, 120), vehiculoId, procedimientoIds: procs.map((p) => p.id), planIds, pendienteIds: pendIds, fecha, lineas: [...lineas, ...pares, ...delArreglo, ...recambios.filter((r) => !delArreglo.some((d) => d.articuloId != null && d.articuloId === r.articuloId))] })
 		.returning({ id: s.faenas.id });
+	if (fecha) await piezasAlDia(locals, pendIds, fecha);
 	return n.id;
+}
+
+/** Las piezas que esperan a un trabajo esperan hasta el día que se hace. */
+async function piezasAlDia(locals: Locals, pendIds: number[], fecha: string) {
+	if (pendIds.length) await locals.db.update(s.articulos).set({ hasta: fecha }).where(and(inArray(s.articulos.pendienteId, pendIds), eq(s.articulos.paso, 'montar')));
+}
+
+/** Cambia (o quita) el día que se va a hacer. */
+export async function ponerDia(locals: Locals, id: number, fecha: string | null) {
+	const f = await faenaAbierta(locals, id);
+	if (fecha && fecha < locals.hoy) throw new ErrorFormulario('Ese día ya ha pasado');
+	await locals.db.update(s.faenas).set({ fecha }).where(eq(s.faenas.id, id));
+	if (fecha) await piezasAlDia(locals, f.pendienteIds, fecha);
 }
 
 /** La faena abierta que se va a tocar (o un error claro). */
@@ -214,7 +244,12 @@ export async function cerrarFaena(locals: Locals, id: number, fd: FormData) {
 	if (alHistorial) {
 		const e = new FormData();
 		e.set('titulo', faena.titulo);
-		e.set('clase', 'mantenimiento');
+		const hechos = faena.pendienteIds.length
+			? await db.select().from(s.pendientes).where(and(inArray(s.pendientes.id, faena.pendienteIds), eq(s.pendientes.vehiculoId, faena.vehiculoId!), eq(s.pendientes.estado, 'pendiente')))
+			: [];
+		const marcados = hechos.filter((p) => f.lista('pendIds').includes(String(p.id)));
+		// Arreglar algo pesa más que la revisión que se hizo de paso
+		e.set('clase', marcados.some((p) => p.tipo === 'averia') ? 'reparacion' : marcados.length && !faena.planIds.length ? 'mejora' : 'mantenimiento');
 		e.set('fecha', hoy);
 		const km = f.texto('km');
 		if (km) e.set('km', km);
@@ -222,7 +257,17 @@ export async function cerrarFaena(locals: Locals, id: number, fd: FormData) {
 		if (notas) e.set('texto', notas);
 		if (gastado.length) e.set('materiales', JSON.stringify(gastado));
 		for (const p of faena.planIds) if (f.lista('planIds').includes(String(p))) e.append('planIds', String(p));
-		await guardarEntrada(locals, faena.vehiculoId!, e);
+		const { entradaId } = await guardarEntrada(locals, faena.vehiculoId!, e);
+		// Lo gastado ya se ha dicho arriba: lo que no, sobra y se queda de repuesto
+		const veh = marcados.some((p) => p.tipo === 'mejora') ? await db.select().from(s.vehiculos).where(eq(s.vehiculos.id, faena.vehiculoId!)).get() : null;
+		for (const p of marcados) {
+			// Lo que trae una mejora (revisar el apriete a los 50 km, alinear…); la medida de la ficha solo se cambia desde la ficha
+			if (p.tipo === 'mejora' && veh) {
+				const { revisiones, tareas } = analizarMejora(`${p.titulo} ${p.detalle ?? ''}`, veh);
+				await aplicarMejora(locals, veh.id, p.titulo, entradaId, JSON.stringify({ revisiones, tareas }));
+			}
+			await cerrarPendiente(locals, p.id, entradaId, { gastarPiezas: false });
+		}
 	} else if (gastado.length)
 		await db.insert(s.stock).values(gastado.map((g) => ({ articuloId: g.articuloId, fecha: hoy, cantidad: -g.cantidad, motivo: 'uso' as const, notas: faena.titulo })));
 

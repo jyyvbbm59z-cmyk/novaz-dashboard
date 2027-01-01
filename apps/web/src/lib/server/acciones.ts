@@ -5,6 +5,7 @@ import { CLASES_ENTRADA, FORMAS_PAGO, PRIORIDADES, TIPOS_MOVIMIENTO, type ClaseE
 import { and, eq, inArray } from 'drizzle-orm';
 import { borrarAdjuntosDe } from './adjuntos';
 import { registrarKm } from './datos';
+import { cerrarPiezas } from './paso';
 import { apuntarGastoSimple } from './libreta';
 import { cerrarCompras, sincronizarCompras } from './inventario';
 import { ErrorFormulario, leer } from './form';
@@ -360,7 +361,7 @@ export async function guardarPendiente(locals: Locals, vehiculoId: number, fd: F
  * Lo que cambia en el mantenimiento al hacer una mejora (lo que eligió el usuario): revisiones nuevas que empiezan
  * a contar desde esta entrada, tareas de después (alinear, reapretar…) y la medida de neumático en la ficha.
  */
-async function aplicarMejora(locals: Locals, vehiculoId: number, titulo: string, entradaId: number, extrasJson: string) {
+export async function aplicarMejora(locals: Locals, vehiculoId: number, titulo: string, entradaId: number, extrasJson: string) {
 	let extras: { revisiones?: RevisionMejora[]; tareas?: string[]; medida?: string | null } = {};
 	try {
 		extras = extrasJson ? JSON.parse(extrasJson) : {};
@@ -394,6 +395,22 @@ async function aplicarMejora(locals: Locals, vehiculoId: number, titulo: string,
 	}
 }
 
+/** La avería o mejora queda hecha con esa entrada del historial. `gastarPiezas`: lo comprado para ella se da por montado. */
+export async function cerrarPendiente(locals: Locals, pendienteId: number, entradaId: number, { gastarPiezas = true } = {}) {
+	const entrada = await locals.db.select({ fecha: s.entradas.fecha }).from(s.entradas).where(eq(s.entradas.id, entradaId)).get();
+	await locals.db
+		.update(s.pendientes)
+		.set({ estado: 'hecho', fechaCierre: entrada?.fecha ?? locals.hoy, entradaId: entradaId })
+		.where(eq(s.pendientes.id, pendienteId));
+	await cerrarCompras(locals.db, { pendienteId });
+	// Las fotos de la avería («antes») pasan a la entrada de reparación del historial
+	await locals.db
+		.update(s.adjuntos)
+		.set({ entidad: 'entrada', entidadId: entradaId })
+		.where(and(eq(s.adjuntos.entidad, 'pendiente'), eq(s.adjuntos.entidadId, pendienteId)));
+	await cerrarPiezas(locals.db, pendienteId, entradaId, entrada?.fecha ?? locals.hoy, gastarPiezas);
+}
+
 /** Cierra un pendiente creando la entrada de reparación (con su gasto, si lo hay). */
 export async function resolverPendiente(locals: Locals, vehiculoId: number, fd: FormData, bucket?: R2Bucket) {
 	const pendienteId = leer(fd).id('pendienteId');
@@ -403,17 +420,7 @@ export async function resolverPendiente(locals: Locals, vehiculoId: number, fd: 
 	if (!fd.get('titulo')) fd.set('titulo', p.titulo);
 	const r = await guardarEntrada(locals, vehiculoId, fd, bucket);
 	if (p.tipo === 'mejora') await aplicarMejora(locals, vehiculoId, p.titulo, r.entradaId, String(fd.get('extras') ?? ''));
-	const entrada = await locals.db.select({ fecha: s.entradas.fecha }).from(s.entradas).where(eq(s.entradas.id, r.entradaId)).get();
-	await locals.db
-		.update(s.pendientes)
-		.set({ estado: 'hecho', fechaCierre: entrada?.fecha ?? locals.hoy, entradaId: r.entradaId })
-		.where(eq(s.pendientes.id, pendienteId));
-	await cerrarCompras(locals.db, { pendienteId });
-	// Las fotos de la avería («antes») pasan a la entrada de reparación del historial
-	await locals.db
-		.update(s.adjuntos)
-		.set({ entidad: 'entrada', entidadId: r.entradaId })
-		.where(and(eq(s.adjuntos.entidad, 'pendiente'), eq(s.adjuntos.entidadId, pendienteId)));
+	await cerrarPendiente(locals, pendienteId, r.entradaId);
 	return r;
 }
 

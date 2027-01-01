@@ -35,6 +35,7 @@ import {
 	guardarVencimiento
 } from '$lib/server/acciones';
 import { adjuntosDe, borrarAdjuntos } from '$lib/server/adjuntos';
+import { arreglosEnMarcha, piezasParaDevolver } from '$lib/server/paso';
 import { crearFactura } from '$lib/server/facturas';
 import { aplicarPlantilla } from '$lib/server/revisiones';
 import { cargarInventario, cerrarCompras } from '$lib/server/inventario';
@@ -254,7 +255,8 @@ export const load = async ({ params, locals }) => {
 		adjuntosPend: await adjuntosDe(db, 'pendiente', porReparar.map((p) => p.id)),
 		comprasPend: porReparar.length
 			? await db.select().from(s.listaCompra).where(inArray(s.listaCompra.pendienteId, porReparar.map((p) => p.id))).orderBy(asc(s.listaCompra.id))
-			: []
+			: [],
+		...(await arreglosEnMarcha(locals, porReparar.map((p) => p.id)))
 	};
 	// La libreta de gastos del dueño (solo la ve él)
 	const dueno = v.usuarioId != null && v.usuarioId === locals.yo?.id;
@@ -379,6 +381,7 @@ export const actions = {
 			.set({ estado: 'descartado', fechaCierre: locals.hoy })
 			.where(and(eq(s.pendientes.id, id), eq(s.pendientes.vehiculoId, vid(params))));
 		await cerrarCompras(locals.db, { pendienteId: id });
+		await piezasParaDevolver(locals.db, id);
 		return { mensaje: 'Descartado' };
 	}),
 

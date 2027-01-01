@@ -18,6 +18,9 @@ export interface LineaFaena {
 	vuelta: boolean;
 }
 
+/** Lo que le falta a una faena para poder hacerla: lo que no está comprado o no se sabe con qué se hace. */
+export const faltanEnFaena = (lineas: LineaFaena[]) => lineas.filter((l) => l.articuloId == null && !l.aMano).length;
+
 export interface ArticuloFaena {
 	id: number;
 	tipo: string;

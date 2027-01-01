@@ -7,7 +7,7 @@
 	import { avisar } from '$lib/avisos.svelte';
 	import { accion } from '$lib/enviar';
 	import { fotoParaLeer, subirArchivo } from '$lib/imagenes';
-	import { articuloExistente, casarTicket, describirCompra, describirUbicacion, ETIQUETA_PAGO, euros, eurosInput, mismoSitio, notasTicket, parsearEuros, posiblesIguales, separarPrecio, sugerirSitios, type ObjetoDetectado, type SitioCompra, type TicketLeido } from '@novaz/core';
+	import { articuloExistente, casarTicket, describirCompra, describirUbicacion, ETIQUETA_PAGO, euros, eurosInput, mismoSitio, notasTicket, parsearEuros, posiblesIguales, separarPrecio, sueleCaducar, sugerirSitios, type ObjetoDetectado, type SitioCompra, type TicketLeido } from '@novaz/core';
 	import type { FormaPago, TipoArticulo } from '@novaz/core/schema';
 	import { Camera, Check, LoaderCircle, MapPin, Minus, Plus, Trash2 } from '@lucide/svelte';
 	import { untrack } from 'svelte';
@@ -27,9 +27,10 @@
 		igualId?: number | null;
 		guardar: boolean;
 		foto: File | null;
+		caducidad: string;
 	}
 	let n = 0;
-	const nueva = (x: Partial<Fila> = {}): Fila => ({ clave: n++, nombre: '', cantidad: 1, precio: '', tipo: null, sitio: null, sinSitio: false, igualId: undefined, guardar: true, foto: null, ...x });
+	const nueva = (x: Partial<Fila> = {}): Fila => ({ clave: n++, nombre: '', cantidad: 1, precio: '', tipo: null, sitio: null, sinSitio: false, igualId: undefined, guardar: true, foto: null, caducidad: '', ...x });
 	const inicial = untrack(() => data.item);
 	let filas = $state<Fila[]>([nueva(inicial ? { nombre: inicial.texto, cantidad: inicial.cantidad && inicial.cantidad > 0 ? inicial.cantidad : 1 } : {})]);
 
@@ -144,7 +145,7 @@
 		guardando = true;
 		const importe = totalCent;
 		const r = await accion('?/guardar', {
-			cosas: JSON.stringify(xs.map(({ f, v }) => ({ nombre: v.igual?.nombre ?? f.nombre.trim(), cantidad: f.cantidad, importeCent: parsearEuros(f.precio), tipo: v.tipo, marca: v.que.marca, categoria: v.que.categoria, articuloId: v.igual?.id ?? null, guardar: f.guardar, sitio: v.sitio && { muebleId: v.sitio.muebleId, nivel: v.sitio.nivel, zonaId: v.sitio.zonaId, contenedorId: v.sitio.contenedorId } }))),
+			cosas: JSON.stringify(xs.map(({ f, v }) => ({ nombre: v.igual?.nombre ?? f.nombre.trim(), cantidad: f.cantidad, importeCent: parsearEuros(f.precio), tipo: v.tipo, marca: v.que.marca, categoria: v.que.categoria, articuloId: v.igual?.id ?? null, guardar: f.guardar, caducidad: f.caducidad || null, sitio: v.sitio && { muebleId: v.sitio.muebleId, nivel: v.sitio.nivel, zonaId: v.sitio.zonaId, contenedorId: v.sitio.contenedorId } }))),
 			fecha,
 			pago,
 			...(tienda.trim() ? { proveedor: tienda.trim() } : {}),
@@ -279,6 +280,10 @@
 									</div>
 								{/if}
 							</div>
+
+							{#if v.tipo !== 'herramienta' && sueleCaducar(f.nombre)}
+								<label class="campo"><span>Caduca el <span class="font-normal text-texto-3">· lo pone en el bote</span></span><input type="date" class="input h-11" bind:value={f.caducidad} /></label>
+							{/if}
 
 							<div class="flex flex-wrap items-center gap-1.5">
 								{#if !v.igual}

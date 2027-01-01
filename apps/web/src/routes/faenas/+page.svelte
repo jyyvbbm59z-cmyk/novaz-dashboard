@@ -4,13 +4,13 @@
 	import FaenaForm from '$comp/FaenaForm.svelte';
 	import Hoja from '$comp/Hoja.svelte';
 	import { accion } from '$lib/enviar';
-	import { fechaLarga, sinVolver } from '@novaz/core';
+	import { diasEntre, faltanEnFaena, fechaLarga, sinVolver, textoDias } from '@novaz/core';
 	import { ArrowRight, ClipboardList, Plus, RotateCcw, Trash2 } from '@lucide/svelte';
 
 	let { data } = $props();
 	// Desde la ficha de un vehículo: ?vehiculo=5&proc=12 (o &plan=3) abre el formulario ya relleno
 	const nums = (k: string) => page.url.searchParams.getAll(k).map(Number).filter(Number.isInteger);
-	let inicial = $state<{ vehiculo: number | null; procs: number[]; planes: number[] }>((() => ({ vehiculo: nums('vehiculo')[0] ?? null, procs: nums('proc'), planes: nums('plan') }))());
+	let inicial = $state<{ vehiculo: number | null; procs: number[]; planes: number[]; pends: number[] }>((() => ({ vehiculo: nums('vehiculo')[0] ?? null, procs: nums('proc'), planes: nums('plan'), pends: nums('pend') }))());
 	let hNueva = $state((() => page.url.searchParams.has('nueva') || nums('vehiculo').length > 0)());
 	const alias = (id: number | null) => data.vehiculosMenu.find((v) => v.id === id)?.alias ?? null;
 	type F = (typeof data.abiertas)[number];
@@ -18,15 +18,15 @@
 		const utiles = f.lineas.filter((l) => l.articuloId != null);
 		const fuera = sinVolver(f.lineas).length;
 		const sacadas = utiles.filter((l) => l.sacada).length;
-		const sinResolver = f.lineas.filter((l) => l.articuloId == null && !l.aMano).length;
+		const sinResolver = faltanEnFaena(f.lineas);
 		return { total: utiles.length, sacadas, fuera, sinResolver };
 	};
 	function repetir(f: F) {
-		inicial = { vehiculo: f.vehiculoId, procs: [...f.procedimientoIds], planes: [...f.planIds] };
+		inicial = { vehiculo: f.vehiculoId, procs: [...f.procedimientoIds], planes: [...f.planIds], pends: [] };
 		hNueva = true;
 	}
 	function nueva() {
-		inicial = { vehiculo: null, procs: [], planes: [] };
+		inicial = { vehiculo: null, procs: [], planes: [], pends: [] };
 		hNueva = true;
 	}
 </script>
@@ -47,13 +47,14 @@
 						<span class="min-w-0 flex-1">
 							{#if alias(f.vehiculoId)}<span class="etiqueta block">{alias(f.vehiculoId)}</span>{/if}
 							<span class="block text-base font-semibold">{f.titulo}</span>
+							{#if f.fecha}<span class="block text-sm {f.fecha < data.hoy ? 'nivel-vencido' : 'text-texto-2'}">{fechaLarga(f.fecha)} · {textoDias(diasEntre(data.hoy, f.fecha))}</span>{/if}
 						</span>
 						<ArrowRight size={16} class="mt-1 shrink-0 text-texto-3" />
 					</span>
 					<span>
 						<span class="block h-1.5 overflow-hidden rounded-full bg-superficie-3"><span class="block h-full rounded-full bg-acento" style="width: {r.total ? (r.sacadas / r.total) * 100 : 0}%"></span></span>
 						<span class="mt-1.5 block text-xs text-texto-3">
-							{r.sacadas} de {r.total} sacadas{#if r.fuera}{' · '}<span class="nivel-urgente">{r.fuera} fuera de su sitio</span>{/if}{#if r.sinResolver}{' · '}<span class="nivel-pronto">{r.sinResolver} por aclarar</span>{/if}
+							{r.sacadas} de {r.total} sacadas{#if r.fuera}{' · '}<span class="nivel-urgente">{r.fuera} fuera de su sitio</span>{/if}{#if r.sinResolver}{' · '}<span class="nivel-pronto">{r.sinResolver} {r.sinResolver === 1 ? 'falta' : 'faltan'}</span>{/if}
 						</span>
 					</span>
 				</a>
@@ -85,5 +86,5 @@
 {/if}
 
 <Hoja bind:abierta={hNueva} titulo="Preparar faena">
-	{#key inicial}<FaenaForm opciones={data.opciones} vehiculo={inicial.vehiculo} procs={inicial.procs} planes={inicial.planes} />{/key}
+	{#key inicial}<FaenaForm hoy={data.hoy} pends={inicial.pends} opciones={data.opciones} vehiculo={inicial.vehiculo} procs={inicial.procs} planes={inicial.planes} />{/key}
 </Hoja>

@@ -13,6 +13,10 @@ Qué ha cambiado en novaz, contado para quien lo usa. El detalle técnico está 
 - Las cosas dudosas con pegatina roja se recuerdan a los dos meses.
 - **El local**: «Pegar lista» apunta muchas tareas de golpe, y los papeles del local tienen su propio tipo. En el inicio, lo de la reforma sin fecha va en una sola línea.
 - **Una tarea con pasos sin marcar ya no se cierra sin avisar**: pregunta si están hechos o si lo que falta pasa a otra tarea. En las ya cerradas se ve qué pasos quedaron sin marcar.
+- **De paso** (en Inventario): lo que no vive en el taller. Piezas que esperan a montarse, cosas de casa y lo que hay que devolver, cada una con su sitio y su último día. Avisa en el inicio cuando se acerca.
+- **Lo comprado ya no se pierde**: al marcar como comprada una pieza para una avería, una revisión o el local, pregunta dónde se deja. La ficha del vehículo dice dónde está, y al cerrar la avería sale sola del inventario.
+- **Los trabajos tienen día**: una faena puede llevar averías y mejoras, y se le pone fecha. Sale en la agenda y en el inicio con lo que falta por comprar, y al terminarla quedan hechas.
+- Al comprar algo que caduca (silicona, líquido de frenos, pintura…) pide la fecha del bote.
 - Arreglado: lo que se guardaba encima de un armario o una estantería (la balda 0) se quedaba sin balda. Una tarea del local que se repite conserva su tipo.
 
 ## Mejoras pendientes

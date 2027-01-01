@@ -8,7 +8,7 @@
 	import { Droplets, Package, Plus, Search } from '@lucide/svelte';
 
 	let { data } = $props();
-	const reserva = $derived(data.articulos.filter((a) => a.tipo !== 'herramienta'));
+	const reserva = $derived(data.articulos.filter((a) => a.tipo !== 'herramienta' && !a.paso && a.estado !== 'baja'));
 	let busqueda = $state('');
 	let soloBajos = $state(false);
 	const visibles = $derived(

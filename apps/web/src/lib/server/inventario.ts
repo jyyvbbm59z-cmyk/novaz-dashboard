@@ -138,6 +138,8 @@ interface CosaComprada {
 	categoria: string | null;
 	/** Ya la hay: se le suma. */
 	articuloId: number | null;
+	/** Cuándo caduca (siliconas, líquido de frenos…). */
+	caducidad: string | null;
 	/** Falso: solo cuenta para el gasto. */
 	guardar: boolean;
 	/** Con `articuloId`: es la misma que ya está, no otra más. Se le pone el precio y no suma. */
@@ -169,6 +171,7 @@ function leerCosas(json: string | null): CosaComprada[] {
 			marca: cadena(o.marca, 60),
 			categoria: cadena(o.categoria, 60),
 			articuloId: entero(o.articuloId),
+			caducidad: /^\d{4}-\d{2}-\d{2}$/.test(o.caducidad) ? o.caducidad : null,
 			guardar: o.guardar !== false,
 			yaContada: o.yaContada === true,
 			sitio: st ? { muebleId: entero(st.muebleId), nivel: entero(st.nivel), zonaId: entero(st.zonaId), contenedorId: entero(st.contenedorId) } : null
@@ -229,9 +232,11 @@ export async function registrarCompra(locals: Locals, fd: FormData, { gastoId = 
 			id = c.a.id;
 			// La que ya había no se mueve; si no tenía sitio, se le pone
 			const sitio = !c.a.muebleId && !c.a.zonaId && c.sitio ? c.sitio : {};
+			// Del bote nuevo y del viejo manda el que caduca antes
+			const caduca = c.caducidad && (!c.a.caducidad || c.caducidad < c.a.caducidad) ? { caducidad: c.caducidad } : {};
 			const { valorCent, fechaCompra, proveedor: tienda, muebleId, nivel, zonaId, contenedorId } = c.a;
 			antes = { articuloId: id, valorCent, fechaCompra, proveedor: tienda, muebleId, nivel, zonaId, contenedorId };
-			if (Object.keys({ ...precio, ...sitio }).length) await db.update(s.articulos).set({ ...precio, ...sitio }).where(eq(s.articulos.id, id));
+			if (Object.keys({ ...precio, ...sitio, ...caduca }).length) await db.update(s.articulos).set({ ...precio, ...sitio, ...caduca }).where(eq(s.articulos.id, id));
 		} else {
 			const [n] = await db
 				.insert(s.articulos)
@@ -242,6 +247,7 @@ export async function registrarCompra(locals: Locals, fd: FormData, { gastoId = 
 					categoria: c.categoria,
 					fechaCompra: fecha,
 					proveedor,
+					caducidad: c.tipo === 'herramienta' ? null : c.caducidad,
 					medidas: c.tipo === 'herramienta' ? proponerMedidas(c.nombre) : [],
 					vehiculoIds: c.tipo === 'recambio' && vehiculoId ? [vehiculoId] : [],
 					...precio,

@@ -3,8 +3,9 @@
 	import { invalidateAll } from '$app/navigation';
 	import LeerTicket from '$comp/LeerTicket.svelte';
 	import { subirArchivo } from '$lib/imagenes';
-	import { euros, eurosInput, notasTicket, type TicketLeido } from '@novaz/core';
+	import { euros, eurosInput, notasTicket, sitioHabitual, sueleCaducar, type TicketLeido } from '@novaz/core';
 	import type { ItemCompra } from '@novaz/core/schema';
+	import CampoSitio from '$comp/CampoSitio.svelte';
 	import Cabecera from '$comp/Cabecera.svelte';
 	import Hoja from '$comp/Hoja.svelte';
 	import { avisar } from '$lib/avisos.svelte';
@@ -62,8 +63,8 @@
 	}
 	let hCompra = $state(false);
 	let compra = $state<Compra | null>(null);
-	let alInventario = $state(true);
-	// Lo comprado no va al inventario salvo que lo pidas (herramientas y consumibles que gastas mucho)
+	// Qué pasa con ello: casi siempre se guarda unos días hasta montarlo
+	let donde = $state<'montar' | 'puesta' | 'repuesto'>('montar');
 	let importeCompra = $state('');
 	let tiendaCompra = $state('');
 	let fechaCompra = $state('');
@@ -90,7 +91,7 @@
 		fechaCompra = data.hoy;
 		notasCompra = '';
 		fotoTicket = null;
-		alInventario = false;
+		donde = 'montar';
 		hCompra = true;
 	}
 
@@ -233,14 +234,22 @@
 				<label class="campo"><span>Fecha</span><input type="date" name="fecha" class="input" bind:value={fechaCompra} /></label>
 			</div>
 			{#if !compra.articuloId}
-				<label class="flex items-start gap-3 text-sm">
-					<input type="checkbox" name="alInventario" bind:checked={alInventario} class="mt-0.5 h-5 w-5 accent-[var(--acento)]" />
-					<span>Añadir al inventario<span class="block text-xs text-texto-3">Solo para herramientas o consumibles que gastas a menudo.</span></span>
-				</label>
-				{#if alInventario}
-					<select name="tipoArticulo" class="input"><option value="recambio">Es un recambio</option><option value="herramienta">Es una herramienta</option><option value="consumible">Es un consumible</option></select>
-				{:else if compra.destino && data.verDinero}
-					<p class="text-xs text-texto-2">El gasto se apunta a {compra.destino}.</p>
+				<input type="hidden" name="donde" value={donde} />
+				<input type="hidden" name="paraQue" value={compra.destino ?? ''} />
+				<div class="campo">
+					<span>¿Qué haces con ello?</span>
+					<div class="grid grid-cols-3 gap-2">
+						{#each [['montar', 'Lo guardo hasta montarlo'], ['puesta', 'Ya está puesto'], ['repuesto', 'De repuesto']] as const as [v, t] (v)}
+							<button type="button" class="chip h-auto min-h-12 justify-center px-2 py-1.5 text-center text-sm leading-tight whitespace-normal {donde === v ? 'border-acento bg-acento/10 font-semibold text-texto' : ''}" aria-pressed={donde === v} onclick={() => (donde = v)}>{t}</button>
+						{/each}
+					</div>
+				</div>
+				{#if donde === 'repuesto'}
+					<select name="tipoArticulo" class="input" aria-label="Qué es"><option value="recambio">Es un recambio</option><option value="herramienta">Es una herramienta</option><option value="consumible">Es un consumible</option></select>
+					{#if sueleCaducar(compra.texto)}<label class="campo"><span>Caduca el</span><input type="date" name="caducidad" class="input" /></label>{/if}
+				{/if}
+				{#if donde !== 'puesta'}
+					{#key donde}<CampoSitio plano={data.plano} articulos={data.colocadas} propuesto={donde === 'montar' ? sitioHabitual(data.colocadas, 'montar') : null} nota={donde === 'montar' ? 'Sale en la agenda y en el inicio hasta que se monte.' : null} />{/key}
 				{/if}
 			{:else}
 				<p class="text-xs text-texto-3">Se sumará a lo que ya tienes en el inventario.</p>

@@ -22,7 +22,7 @@
 	import FacturaForm from '$comp/FacturaForm.svelte';
 	import type { Entrada, Movimiento, Pendiente, Vencimiento } from '@novaz/core/schema';
 	import { Check, CircleAlert, Download, FileText, Fuel, Gauge, Scale, ListChecks, NotebookPen, Pencil, Plus, ReceiptText, RefreshCw, Trash2, Wrench, X, BookOpen, ArrowRight, Eye, Lock } from '@lucide/svelte';
-	import { Paperclip } from '@lucide/svelte';
+	import { CalendarDays, PackageOpen, Paperclip } from '@lucide/svelte';
 
 	let { data } = $props();
 	const v = $derived(data.vehiculo);
@@ -356,6 +356,12 @@
 									</div>
 								{/if}
 								<ComprasLigadas items={data.comprasPend.filter((c) => c.pendienteId === p.id)} />
+								{#each data.piezas.filter((x) => x.pendienteId === p.id) as x (x.id)}<a href="/inventario/paso" class="mt-2 flex items-center gap-1.5 text-xs text-texto-2 hover:text-texto"><PackageOpen size={13} class="shrink-0 text-texto-3" /> {x.nombre} está en <span class="font-mono font-bold">{x.codigo ?? 'un sitio sin apuntar'}</span></a>{/each}
+								{#if !lee && data.permisos.includes('inventario')}
+									{@const dia = data.dias[p.id]}
+									{#if dia}<a href="/faenas/{dia.faenaId}" class="mt-2 flex items-center gap-1.5 text-xs font-semibold {dia.fecha && dia.fecha < data.hoy ? 'nivel-vencido' : 'text-acento'} hover:underline"><CalendarDays size={13} /> {dia.fecha ? `Lo haces el ${fechaLarga(dia.fecha)}` : 'Faena preparada, sin día'}</a>
+									{:else}<a href="/faenas?vehiculo={v.id}&pend={p.id}" class="mt-2 flex items-center gap-1.5 text-xs font-semibold text-acento hover:underline"><CalendarDays size={13} /> Ponerle día</a>{/if}
+								{/if}
 								{#if data.adjuntosPend[p.id]?.length}<div class="mt-2 max-w-xs"><Galeria adjuntos={data.adjuntosPend[p.id]} columnas="grid-cols-4" /></div>{/if}
 								<div class="mt-1.5"><SubirArchivos entidad="pendiente" entidadId={p.id} vehiculoId={v.id} camara texto="Foto" clase="inline-flex items-center gap-1.5 text-xs text-texto-3 hover:text-texto [&_svg]:size-3.5" /></div>
 						</article>

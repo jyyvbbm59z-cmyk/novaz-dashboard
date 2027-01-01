@@ -38,3 +38,4 @@ export * from './jarvis';
 export * from './buscar';
 export * from './sencillo';
 export * from './puesta';
+export * from './paso';

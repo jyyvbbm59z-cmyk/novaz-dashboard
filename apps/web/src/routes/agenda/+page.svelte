@@ -1,20 +1,22 @@
 <script lang="ts">
 	import Cabecera from '$comp/Cabecera.svelte';
 	import { euros, fechaLarga, type EventoAgenda } from '@novaz/core';
-	import { ArrowRight, CalendarClock, FileCheck, Repeat, Warehouse, Wrench } from '@lucide/svelte';
+	import { ArrowRight, CalendarClock, ClipboardList, FileCheck, PackageOpen, Plus, Repeat, Warehouse, Wrench } from '@lucide/svelte';
 
 	let { data } = $props();
 	const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 	const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 	const TODOS_FILTROS = [
 		['todo', 'Todo'],
+		['trabajo', 'Trabajos'],
 		['papel', 'Papeles'],
 		['revision', 'Revisiones'],
+		['paso', 'De paso'],
 		['local', 'El local'],
 		['recurrente', 'Fijos']
 	] as const;
-	const FILTROS = $derived(TODOS_FILTROS.filter(([v]) => (v !== 'local' || data.permisos.includes('local')) && (v !== 'recurrente' || data.permisos.includes('dinero'))));
-	const ICONO = { papel: FileCheck, revision: Wrench, local: Warehouse, recurrente: Repeat };
+	const FILTROS = $derived(TODOS_FILTROS.filter(([v]) => (v !== 'local' || data.permisos.includes('local')) && (v !== 'recurrente' || data.permisos.includes('dinero')) && ((v !== 'trabajo' && v !== 'paso') || data.permisos.includes('inventario'))));
+	const ICONO = { trabajo: ClipboardList, paso: PackageOpen, papel: FileCheck, revision: Wrench, local: Warehouse, recurrente: Repeat };
 	let filtro = $state<(typeof TODOS_FILTROS)[number][0]>('todo');
 
 	const visibles = $derived(data.eventos.filter((e) => filtro === 'todo' || e.tipo === filtro));
@@ -33,7 +35,9 @@
 
 <svelte:head><title>Agenda · {data.ajustes.nombreTaller}</title></svelte:head>
 
-<Cabecera antetitulo="Próximos 12 meses" titulo="Agenda" />
+<Cabecera antetitulo="Próximos 12 meses" titulo="Agenda">
+	{#if data.permisos.includes('inventario')}<a href="/faenas?nueva" class="btn btn-acento"><Plus size={16} /> Planear un trabajo</a>{/if}
+</Cabecera>
 
 <!-- Sesiones de taller recomendadas -->
 {#if data.sesiones.length}

@@ -6,24 +6,26 @@ import { accion, leer } from '$lib/server/form';
 import { cargarInventario } from '$lib/server/inventario';
 import { cargarPlano } from '$lib/server/ubicaciones';
 import { esAjeno, veVehiculo } from '$lib/server/usuarios';
-import { anadirLinea, cerrarFaena, comprarLinea, marcarLinea, marcarTodas, quitarLinea, resolverLinea } from '$lib/server/faenas';
+import { anadirLinea, cerrarFaena, comprarLinea, marcarLinea, marcarTodas, ponerDia, quitarLinea, resolverLinea } from '$lib/server/faenas';
 
 export const load = async ({ locals, params }) => {
 	const { db } = locals;
 	const faena = await db.select().from(s.faenas).where(eq(s.faenas.id, Number(params.id))).get();
 	if (!faena || (faena.vehiculoId && !veVehiculo(locals.yo, faena.vehiculoId))) error(404, 'Esa faena ya no existe');
 	const verVehiculos = locals.permisos.includes('vehiculos');
-	const [inventario, plano, procs, planes] = await Promise.all([
+	const [inventario, plano, procs, planes, pendientes] = await Promise.all([
 		cargarInventario(db),
 		cargarPlano(db),
 		verVehiculos && faena.procedimientoIds.length ? db.select().from(s.procedimientos).where(inArray(s.procedimientos.id, faena.procedimientoIds)).orderBy(asc(s.procedimientos.titulo)) : [],
-		verVehiculos && faena.planIds.length ? db.select({ id: s.planesMantenimiento.id, codigo: s.planesMantenimiento.codigo, nombre: s.planesMantenimiento.nombre, tareas: s.planesMantenimiento.tareas }).from(s.planesMantenimiento).where(inArray(s.planesMantenimiento.id, faena.planIds)) : []
+		verVehiculos && faena.planIds.length ? db.select({ id: s.planesMantenimiento.id, codigo: s.planesMantenimiento.codigo, nombre: s.planesMantenimiento.nombre, tareas: s.planesMantenimiento.tareas }).from(s.planesMantenimiento).where(inArray(s.planesMantenimiento.id, faena.planIds)) : [],
+		verVehiculos && faena.pendienteIds.length ? db.select({ id: s.pendientes.id, titulo: s.pendientes.titulo, detalle: s.pendientes.detalle, estado: s.pendientes.estado }).from(s.pendientes).where(inArray(s.pendientes.id, faena.pendienteIds)) : []
 	]);
 	return {
 		faena,
 		plano,
 		procs,
 		planes,
+		pendientes,
 		puedeHistorial: verVehiculos && faena.vehiculoId != null && !esAjeno(locals.yo, faena.vehiculoId),
 		articulos: inventario.map((a) => ({
 			...a,
@@ -58,6 +60,11 @@ export const actions = {
 	quitar: accion(async ({ request, locals, params }) => {
 		await quitarLinea(locals, idDe(params), leer(await request.formData()).id('i'));
 		return {};
+	}),
+	dia: accion(async ({ request, locals, params }) => {
+		const fecha = leer(await request.formData()).fecha('fecha');
+		await ponerDia(locals, idDe(params), fecha);
+		return { mensaje: fecha ? 'Apuntado en la agenda' : 'Sin día' };
 	}),
 	comprar: accion(async ({ request, locals, params }) => ({ mensaje: await comprarLinea(locals, idDe(params), leer(await request.formData()).id('i')) })),
 	cerrar: accion(async ({ request, locals, params }) => {

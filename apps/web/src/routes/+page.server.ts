@@ -1,9 +1,10 @@
 import * as s from '@novaz/core/schema';
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or } from 'drizzle-orm';
 import { avanceRestauraciones } from '$lib/server/datos';
-import { cargarAlertas, diasEntre, estadoControl, sinVolver, estadoTaller, sesionesRecomendadas, textoDias, type Nivel, type Permiso } from '@novaz/core';
+import { cargarAlertas, dePaso, diasEntre, estadoControl, faltanEnFaena, sinVolver, estadoTaller, sesionesRecomendadas, textoDias, type Nivel, type Permiso } from '@novaz/core';
 import { libros } from '$lib/server/contabilidad';
 import { cargarPuesta } from '$lib/server/local';
+import { sinTrabajo } from '$lib/server/paso';
 import { soloVisibles } from '$lib/server/usuarios';
 
 /** Una cosa que hacer, venga de donde venga (papeles, revisiones, averías, el local, la compra). */
@@ -127,10 +128,11 @@ export const load = async ({ locals }) => {
 			orden: 1000
 		});
 	if (ver('inventario')) {
-		const [articulos, controles, faenas] = await Promise.all([
+		const [articulos, controles, faenas, enPaso] = await Promise.all([
 			db.select().from(s.articulos).where(and(ne(s.articulos.estado, 'baja'), or(isNotNull(s.articulos.controlMeses), isNotNull(s.articulos.caducidad)))),
 			db.select().from(s.controles),
-			db.select().from(s.faenas).where(isNull(s.faenas.cerrada))
+			db.select().from(s.faenas).where(isNull(s.faenas.cerrada)),
+			db.select().from(s.articulos).where(and(ne(s.articulos.estado, 'baja'), isNotNull(s.articulos.paso)))
 		]);
 		// Lo que nunca se ha comprobado no molesta aquí: se ve en Control
 		const comprobar = articulos.filter((a) => ['vencido', 'no_apta'].includes(estadoControl(a, controles, hoy)?.nivel ?? ''));
@@ -141,9 +143,25 @@ export const load = async ({ locals }) => {
 			if (dias == null || dias > 30) continue;
 			asuntos.push({ clave: `caduca:${a.id}`, nivel: dias < 0 ? 'vencido' : 'pronto', titulo: `${dias < 0 ? 'Caducado' : 'Caduca'}: ${a.nombre}`, contexto: 'Inventario', cuando: textoDias(dias), href: '/inventario/control', orden: dias });
 		}
+		for (const { a, dias } of dePaso(enPaso.filter(sinTrabajo(faenas)).map((a) => ({ ...a, cantidad: 1 })), hoy)) {
+			if (dias == null || dias > 7) continue;
+			asuntos.push({ clave: `paso:${a.id}`, nivel: dias < 0 ? 'vencido' : 'pronto', titulo: a.nombre, contexto: a.paso === 'montar' ? 'Sin montar' : a.paso === 'devolver' ? 'Por devolver' : 'De casa, se tiene que ir', cuando: textoDias(dias), href: '/inventario/paso', orden: dias });
+		}
 		for (const f of soloVisibles(locals.yo, faenas, (x) => x.vehiculoId)) {
 			const fuera = sinVolver(f.lineas).length;
-			asuntos.push({ clave: `faena:${f.id}`, nivel: fuera ? 'pronto' : 'normal', titulo: f.titulo, contexto: fuera ? `Faena abierta · ${fuera} ${fuera === 1 ? 'herramienta fuera' : 'herramientas fuera'} de su sitio` : 'Faena preparada', cuando: '', href: `/faenas/${f.id}`, orden: 0 });
+			const dias = f.fecha ? diasEntre(hoy, f.fecha) : null;
+			// Con día puesto y lejos, ya está en la agenda: aquí solo cuando se acerca
+			if (!fuera && dias != null && dias > 14) continue;
+			const faltan = faltanEnFaena(f.lineas);
+			asuntos.push({
+				clave: `faena:${f.id}`,
+				nivel: dias != null && dias < 0 ? 'vencido' : fuera || (dias != null && dias <= 7) ? 'pronto' : 'normal',
+				titulo: f.titulo,
+				contexto: fuera ? `Faena abierta · ${fuera} ${fuera === 1 ? 'herramienta fuera' : 'herramientas fuera'} de su sitio` : faltan ? `Trabajo planeado · ${faltan === 1 ? 'falta 1 cosa' : `faltan ${faltan} cosas`}` : 'Trabajo planeado · todo listo',
+				cuando: dias != null ? textoDias(dias) : '',
+				href: `/faenas/${f.id}`,
+				orden: dias ?? 999
+			});
 		}
 	}
 	asuntos.sort((a, b) => PESO[a.nivel] - PESO[b.nivel] || a.orden - b.orden);

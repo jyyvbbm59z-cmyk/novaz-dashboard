@@ -10,7 +10,7 @@ import type { TipoMovimiento } from './schema';
 export interface EventoAgenda {
 	clave: string;
 	fecha: string;
-	tipo: 'papel' | 'revision' | 'local' | 'recurrente';
+	tipo: 'papel' | 'revision' | 'trabajo' | 'paso' | 'local' | 'recurrente';
 	titulo: string;
 	contexto: string;
 	/** Céntimos; negativo = sale dinero, positivo = entra. null = sin importe conocido. */
@@ -32,6 +32,10 @@ export function eventosAgenda(o: {
 	importesPapel: Map<number, number | null>;
 	planes: { id: number; cadaDias: number | null; cadaMeses: number | null; cadaKm: number | null }[];
 	tareasLocal: { id: number; titulo: string; zona: string | null; fechaLimite: string | null }[];
+	/** Faenas abiertas con día puesto. */
+	faenas?: { id: number; titulo: string; vehiculo: string | null; fecha: string | null; faltan: number }[];
+	/** Lo que está de paso, con su último día. */
+	paso?: { id: number; nombre: string; contexto: string; hasta: string | null }[];
 	recurrentes: (ReglaRecurrente & { id: number; concepto: string; tipo: TipoMovimiento; importeCent: number })[];
 }): EventoAgenda[] {
 	const hasta = sumarMeses(o.hoy, o.meses ?? 12);
@@ -53,6 +57,15 @@ export function eventosAgenda(o: {
 	for (const t of o.tareasLocal) {
 		if (!t.fechaLimite || t.fechaLimite > hasta) continue;
 		ev.push({ clave: `local:${t.id}`, fecha: t.fechaLimite, tipo: 'local', titulo: t.titulo, contexto: t.zona ? `El local · ${t.zona}` : 'El local', importeCent: null, estimado: false, nivel: t.fechaLimite < o.hoy ? 'vencido' : null, href: '/local' });
+	}
+	for (const f of o.faenas ?? []) {
+		if (!f.fecha || f.fecha > hasta) continue;
+		const falta = f.faltan ? `falta${f.faltan === 1 ? '' : 'n'} ${f.faltan} ${f.faltan === 1 ? 'cosa' : 'cosas'}` : 'todo listo';
+		ev.push({ clave: `faena:${f.id}`, fecha: f.fecha, tipo: 'trabajo', titulo: f.titulo, contexto: [f.vehiculo, falta].filter(Boolean).join(' · '), importeCent: null, estimado: false, nivel: f.fecha < o.hoy ? 'vencido' : f.faltan ? 'pronto' : null, href: `/faenas/${f.id}` });
+	}
+	for (const p of o.paso ?? []) {
+		if (!p.hasta || p.hasta > hasta) continue;
+		ev.push({ clave: `paso:${p.id}`, fecha: p.hasta, tipo: 'paso', titulo: p.nombre, contexto: p.contexto, importeCent: null, estimado: false, nivel: p.hasta < o.hoy ? 'vencido' : null, href: '/inventario/paso' });
 	}
 	for (const r of o.recurrentes) {
 		for (const f of fechasRecurrente(r, hasta, o.hoy)) {

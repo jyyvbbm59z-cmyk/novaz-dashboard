@@ -9,8 +9,8 @@
 	import { onMount } from 'svelte';
 	import Recorrido3D from '$comp/Recorrido3D.svelte';
 	import { vista } from '$lib/vista3d.svelte';
-	import { buscarInventario, describirMedida, elegirDinamometrica, leerPar, ordenDeRecogida, PLANTAS, resolverHerramienta, sinVolver, type LineaFaena } from '@novaz/core';
-	import { Box, Check, ChevronDown, CircleCheck, Hand, MapPin, PackageOpen, Plus, Search, ShoppingCart, Trash2, Undo2 } from '@lucide/svelte';
+	import { buscarInventario, describirMedida, diasEntre, textoDias, elegirDinamometrica, leerPar, ordenDeRecogida, PLANTAS, resolverHerramienta, sinVolver, type LineaFaena } from '@novaz/core';
+	import { Box, CalendarDays, Check, ChevronDown, CircleCheck, Hand, MapPin, PackageOpen, Plus, Search, ShoppingCart, Trash2, Undo2 } from '@lucide/svelte';
 
 	let { data } = $props();
 	const f = $derived(data.faena);
@@ -120,6 +120,14 @@
 	<p class="tarjeta mb-5 flex items-center gap-3 border-ok/40 p-4 text-sm"><CircleCheck size={18} class="nivel-ok" /> Cerrada el {f.cerrada?.split('-').reverse().join('/')}.</p>
 {/if}
 
+{#if abierta}
+	<label class="tarjeta mb-5 flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
+		<CalendarDays size={18} class="shrink-0 {f.fecha && f.fecha < data.hoy ? 'nivel-vencido' : 'text-acento'}" />
+		<span class="min-w-0 flex-1 font-medium">{f.fecha ? (f.fecha < data.hoy ? 'Se te pasó el día' : 'Lo haces') : 'Ponle día'}{#if f.fecha}<span class="font-normal text-texto-3">{' · '}{textoDias(diasEntre(data.hoy, f.fecha))}</span>{/if}</span>
+		<input type="date" class="input h-10 w-auto" min={data.hoy} value={f.fecha ?? ''} aria-label="Qué día lo haces" onchange={(e) => accion(`${base}?/dia`, { fecha: e.currentTarget.value })} />
+	</label>
+{/if}
+
 <div class="grid grid-cols-1 items-start gap-6 pb-24 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:pb-0">
 	<div class="flex min-w-0 flex-col gap-5">
 		{#if porAclarar.length && abierta}
@@ -199,6 +207,12 @@
 
 	<!-- Los pasos -->
 	<div class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
+		{#each data.pendientes as p (p.id)}
+			<section class="tarjeta p-4">
+				<p class="text-sm font-semibold">{p.titulo}</p>
+				{#if p.detalle}<p class="mt-1 text-sm whitespace-pre-line text-texto-2">{p.detalle}</p>{/if}
+			</section>
+		{/each}
 		{#each data.procs as p, k (p.id)}
 			<details class="tarjeta group" open={k === 0}>
 				<summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold">{p.titulo}<ChevronDown size={16} class="ml-auto text-texto-3 transition group-open:rotate-180" /></summary>
@@ -302,6 +316,7 @@
 				<label class="flex items-center gap-3 text-sm font-medium"><input type="checkbox" name="historial" bind:checked={historial} class="h-5 w-5 accent-[var(--acento)]" /> Apuntarla en el historial de {vehiculo?.alias ?? 'su vehículo'}</label>
 				{#if historial}
 					<div class="mt-3 flex flex-col gap-3">
+						{#each data.pendientes.filter((p) => p.estado === 'pendiente') as p (p.id)}<label class="flex items-center gap-3 text-sm"><input type="checkbox" name="pendIds" value={p.id} checked class="h-5 w-5 accent-[var(--acento)]" /> Arreglado: {p.titulo}</label>{/each}
 						{#each data.planes as p (p.id)}<label class="flex items-center gap-3 text-sm"><input type="checkbox" name="planIds" value={p.id} checked class="h-5 w-5 accent-[var(--acento)]" /> Revisión hecha: {p.codigo ? `${p.codigo} · ` : ''}{p.nombre}</label>{/each}
 						<label class="campo"><span>Kilómetros</span><input name="km" class="input" inputmode="numeric" /></label>
 						<label class="campo"><span>Notas</span><textarea name="notas" class="input" rows="2" placeholder="Qué has visto, qué queda pendiente…"></textarea></label>
