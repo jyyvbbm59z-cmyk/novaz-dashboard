@@ -8,6 +8,14 @@ Qué ha cambiado en novaz, contado para quien lo usa. El detalle técnico está 
 
 ## Sin publicar
 
+## Mejoras pendientes
+
+Están en [Issues](https://github.com/jyyvbbm59z-cmyk/novaz-dashboard/issues?q=is%3Aissue+label%3Amejora), una por mejora. Se cierran al publicar la versión que las trae.
+
+Lo que se corrige sale del uso: Jarvis guarda en `/jarvis/fallos` lo que no entiende y «Copiar para la revisión» lo deja listo.
+
+## 1.7.0 · 2027-01-01 · Nada se queda sin sitio ni sin día
+
 - **Puesta a cero del local** (en «El local» y en el inicio): zona a zona y con el móvil en la mano. Tirar lo que sobra, marcar con cinta azul numerada lo que falta de la reforma y hacer una foto de cada balda. Se puede dejar a medias y seguir otro día por donde ibas.
 - Las fotos se hacen seguidas, sin esperar a que suban. Después, sentado, la app propone la lista de lo que sale en cada una y se corrige antes de pasarla al inventario. La foto queda en la ficha del mueble.
 - Las cosas dudosas con pegatina roja se recuerdan a los dos meses.
@@ -18,12 +26,6 @@ Qué ha cambiado en novaz, contado para quien lo usa. El detalle técnico está 
 - **Los trabajos tienen día**: una faena puede llevar averías y mejoras, y se le pone fecha. Sale en la agenda y en el inicio con lo que falta por comprar, y al terminarla quedan hechas.
 - Al comprar algo que caduca (silicona, líquido de frenos, pintura…) pide la fecha del bote.
 - Arreglado: lo que se guardaba encima de un armario o una estantería (la balda 0) se quedaba sin balda. Una tarea del local que se repite conserva su tipo.
-
-## Mejoras pendientes
-
-Están en [Issues](https://github.com/jyyvbbm59z-cmyk/novaz-dashboard/issues?q=is%3Aissue+label%3Amejora), una por mejora. Se cierran al publicar la versión que las trae.
-
-Lo que se corrige sale del uso: Jarvis guarda en `/jarvis/fallos` lo que no entiende y «Copiar para la revisión» lo deja listo.
 
 ## 1.6.0 · 2026-12-31 · Tickets de golpe
 
