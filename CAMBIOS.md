@@ -8,15 +8,17 @@ Qué ha cambiado en novaz, contado para quien lo usa. El detalle técnico está 
 
 ## Sin publicar
 
-- **Cerrar el taller** (en el inicio, en «El local» y con un QR para la puerta): una pantalla con lo que queda por recoger. Qué herramienta sigue fuera y a qué balda va, qué se queda a medias, qué se tiene que ir hoy y cuántos días lleva la basura sin salir. Al cerrar, enseña lo hecho ese día y por dónde seguir el próximo.
-- **Trabajos a medias**: en cada faena se apunta qué falta para seguir y si hay algo sin apretar. Mientras lo haya, avisa de **no arrancar** en el inicio y en la ficha del vehículo, y la faena no se puede cerrar.
-- La lista de la última mirada y cada cuántos días sale la basura se cambian en Ajustes.
-
 ## Mejoras pendientes
 
 Están en [Issues](https://github.com/jyyvbbm59z-cmyk/novaz-dashboard/issues?q=is%3Aissue+label%3Amejora), una por mejora. Se cierran al publicar la versión que las trae.
 
 Lo que se corrige sale del uso: Jarvis guarda en `/jarvis/fallos` lo que no entiende y «Copiar para la revisión» lo deja listo.
+
+## 1.8.0 · 2027-01-01 · Cerrar el taller
+
+- **Cerrar el taller** (en el inicio, en «El local» y con un QR para la puerta): una pantalla con lo que queda por recoger. Qué herramienta sigue fuera y a qué balda va, qué se queda a medias, qué se tiene que ir hoy y cuántos días lleva la basura sin salir. Al cerrar, enseña lo hecho ese día y por dónde seguir el próximo.
+- **Trabajos a medias**: en cada faena se apunta qué falta para seguir y si hay algo sin apretar. Mientras lo haya, avisa de **no arrancar** en el inicio y en la ficha del vehículo, y la faena no se puede cerrar.
+- La lista de la última mirada y cada cuántos días sale la basura se cambian en Ajustes.
 
 ## 1.7.0 · 2027-01-01 · Nada se queda sin sitio ni sin día
 
