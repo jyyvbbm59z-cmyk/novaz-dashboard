@@ -3,6 +3,7 @@ import { ALTO_CONTENEDOR, codigoUbicacion, enTandas, nivelValido, conRejilla, CO
 import * as s from '@novaz/core/schema';
 import { TIPOS_ARTICULO, TIPOS_CONTENEDOR, TIPOS_MUEBLE, type TipoArticulo, type TipoContenedor, type TipoMueble } from '@novaz/core/schema';
 import { and, asc, eq, gt, inArray, ne } from 'drizzle-orm';
+import { borrarAdjuntosDe } from './adjuntos';
 import { ErrorFormulario, leer } from './form';
 
 type Locals = App.Locals;
@@ -95,10 +96,11 @@ export async function moverMueble(locals: Locals, id: number, x: number, y: numb
 }
 
 /** Borra un mueble: lo que tenía se queda en su zona, sin mueble (para reubicarlo). */
-export async function borrarMueble(locals: Locals, id: number) {
+export async function borrarMueble(locals: Locals, id: number, bucket: R2Bucket) {
 	const m = await locals.db.select().from(s.muebles).where(eq(s.muebles.id, id)).get();
 	if (!m) return;
 	await locals.db.update(s.articulos).set({ muebleId: null, nivel: null, contenedorId: null, zonaId: m.zonaId }).where(eq(s.articulos.muebleId, id));
+	for (const b of await locals.db.select({ id: s.puestaBaldas.id }).from(s.puestaBaldas).where(eq(s.puestaBaldas.muebleId, id))) await borrarAdjuntosDe(locals.db, bucket, 'balda', b.id);
 	await locals.db.delete(s.muebles).where(eq(s.muebles.id, id));
 }
 

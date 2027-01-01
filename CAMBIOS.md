@@ -8,7 +8,12 @@ Qué ha cambiado en novaz, contado para quien lo usa. El detalle técnico está 
 
 ## Sin publicar
 
-- Nada por ahora.
+- **Puesta a cero del local** (en «El local» y en el inicio): zona a zona y con el móvil en la mano. Tirar lo que sobra, marcar con cinta azul numerada lo que falta de la reforma y hacer una foto de cada balda. Se puede dejar a medias y seguir otro día por donde ibas.
+- Las fotos se hacen seguidas, sin esperar a que suban. Después, sentado, la app propone la lista de lo que sale en cada una y se corrige antes de pasarla al inventario. La foto queda en la ficha del mueble.
+- Las cosas dudosas con pegatina roja se recuerdan a los dos meses.
+- **El local**: «Pegar lista» apunta muchas tareas de golpe, y los papeles del local tienen su propio tipo. En el inicio, lo de la reforma sin fecha va en una sola línea.
+- **Una tarea con pasos sin marcar ya no se cierra sin avisar**: pregunta si están hechos o si lo que falta pasa a otra tarea. En las ya cerradas se ve qué pasos quedaron sin marcar.
+- Arreglado: lo que se guardaba encima de un armario o una estantería (la balda 0) se quedaba sin balda. Una tarea del local que se repite conserva su tipo.
 
 ## Mejoras pendientes
 

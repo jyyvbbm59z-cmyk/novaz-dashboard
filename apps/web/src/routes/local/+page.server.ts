@@ -1,18 +1,20 @@
-import { lineaConPrecio, ordenarTareasLocal, siguienteTareaLocal } from '@novaz/core';
+import { leerListaTareas, ordenarTareasLocal } from '@novaz/core';
 import * as s from '@novaz/core/schema';
-import { PRIORIDADES, type Prioridad } from '@novaz/core/schema';
-import { asc, desc, eq, isNotNull } from 'drizzle-orm';
+import { ESTADOS_TAREA_LOCAL, PRIORIDADES, TIPOS_TAREA_LOCAL, type EstadoTareaLocal, type Prioridad, type TipoTareaLocal } from '@novaz/core/schema';
+import { asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { borrarMovimiento, guardarMovimiento } from '$lib/server/acciones';
 import { adjuntosDe, borrarAdjuntos, borrarAdjuntosDe } from '$lib/server/adjuntos';
-import { accion, leer } from '$lib/server/form';
-import { cerrarCompras, sincronizarCompras } from '$lib/server/inventario';
+import { accion, ErrorFormulario, leer } from '$lib/server/form';
+import { sincronizarCompras } from '$lib/server/inventario';
+import { cambiarEstadoTarea, cargarPuesta } from '$lib/server/local';
 
 export const load = async ({ locals }) => {
 	const { db, hoy } = locals;
-	const [tareas, gastos, compras] = await Promise.all([
+	const [tareas, gastos, compras, { resumen }] = await Promise.all([
 		db.select().from(s.tareasLocal).orderBy(desc(s.tareasLocal.creado)),
 		db.select().from(s.movimientos).where(isNotNull(s.movimientos.tareaLocalId)),
-		db.select().from(s.listaCompra).where(isNotNull(s.listaCompra.tareaLocalId)).orderBy(asc(s.listaCompra.id))
+		db.select().from(s.listaCompra).where(isNotNull(s.listaCompra.tareaLocalId)).orderBy(asc(s.listaCompra.id)),
+		cargarPuesta(locals)
 	]);
 	const abiertas = ordenarTareasLocal(tareas.filter((t) => t.estado === 'pendiente' || t.estado === 'en_curso'), hoy);
 	const cerradas = tareas.filter((t) => t.estado === 'hecha' || t.estado === 'descartada').sort((a, b) => (b.fechaHecha ?? '').localeCompare(a.fechaHecha ?? ''));
@@ -23,6 +25,7 @@ export const load = async ({ locals }) => {
 		cerradas,
 		gastosDe,
 		compras,
+		puesta: { hechas: resumen.hechas, total: resumen.total, siguiente: resumen.siguiente?.zona ?? null, empezada: resumen.zonas.some((z) => z.empezada || z.terminada) },
 		fotos: await adjuntosDe(db, 'local', tareas.map((t) => t.id)),
 		zonas: [...new Set(tareas.map((t) => t.zona).filter((z): z is string => Boolean(z)))].sort(),
 		// Zonas del plano del local, para proponerlas al apuntar dónde es la tarea
@@ -37,6 +40,7 @@ export const actions = {
 		const f = leer(fd);
 		const id = f.idOpcional('id');
 		const prioridad = f.texto('prioridad') as Prioridad;
+		const tipo = f.texto('tipo') as TipoTareaLocal;
 		const pasos = (f.texto('pasos') ?? '')
 			.split('\n')
 			.map((t) => t.replace(/^[-*•]\s*/, '').trim())
@@ -44,7 +48,7 @@ export const actions = {
 		const previos = id ? ((await locals.db.select({ pasos: s.tareasLocal.pasos }).from(s.tareasLocal).where(eq(s.tareasLocal.id, id)).get())?.pasos ?? []) : [];
 		const valores = {
 			titulo: f.obligatorio('titulo', 'qué hay que hacer'),
-			tipo: (f.texto('tipo') === 'reforma' ? 'reforma' : 'mantenimiento') as 'reforma' | 'mantenimiento',
+			tipo: TIPOS_TAREA_LOCAL.includes(tipo) ? tipo : ('mantenimiento' as const),
 			detalle: f.texto('detalle'),
 			zona: f.texto('zona'),
 			prioridad: PRIORIDADES.includes(prioridad) ? prioridad : 'media',
@@ -71,38 +75,26 @@ export const actions = {
 		if (!t || !t.pasos[i]) return {};
 		const pasos = t.pasos.map((p, j) => (j === i ? { ...p, hecho: f.bool('hecho') } : p));
 		await locals.db.update(s.tareasLocal).set({ pasos, estado: t.estado === 'pendiente' ? 'en_curso' : t.estado }).where(eq(s.tareasLocal.id, id));
-		return { momento: f.bool('hecho') ? 'tareaHecha' : undefined };
+		const fin = f.bool('hecho') && pasos.every((p) => p.hecho);
+		return { momento: f.bool('hecho') ? 'tareaHecha' : undefined, ...(fin ? { mensaje: 'Todos los pasos hechos: ya la puedes cerrar' } : {}) };
 	}),
 
 	estado: accion(async ({ request, locals }) => {
 		const f = leer(await request.formData());
-		const id = f.id('id');
-		const estado = f.texto('estado');
-		const t = await locals.db.select().from(s.tareasLocal).where(eq(s.tareasLocal.id, id)).get();
-		if (!t || !['pendiente', 'en_curso', 'hecha', 'descartada'].includes(estado ?? '')) return {};
-		const hecha = estado === 'hecha';
-		await locals.db
-			.update(s.tareasLocal)
-			.set({ estado: estado as 'pendiente', fechaHecha: hecha || estado === 'descartada' ? locals.hoy : null })
-			.where(eq(s.tareasLocal.id, id));
-		const lista = await locals.db.select({ texto: s.listaCompra.texto, precio: s.listaCompra.precioEstimadoCent }).from(s.listaCompra).where(eq(s.listaCompra.tareaLocalId, id));
-		if (hecha || estado === 'descartada') await cerrarCompras(locals.db, { tareaLocalId: id });
-		// Si se repite, se crea la siguiente (con lo que haya que volver a comprar)
-		if (hecha && t.cadaMeses) {
-			const [nueva] = await locals.db.insert(s.tareasLocal).values({
-				titulo: t.titulo,
-				detalle: t.detalle,
-				zona: t.zona,
-				prioridad: t.prioridad,
-				cadaMeses: t.cadaMeses,
-				fechaLimite: siguienteTareaLocal(locals.hoy, t.cadaMeses),
-				pasos: t.pasos.map((p) => ({ ...p, hecho: false }))
-			}).returning({ id: s.tareasLocal.id });
-			if (lista.length) await sincronizarCompras(locals.db, lista.map((l) => lineaConPrecio(l.texto, l.precio)).join('\n'), { tareaLocalId: nueva.id });
-		}
-		return hecha
-			? { mensaje: t.cadaMeses ? `Hecha. La siguiente, dentro de ${t.cadaMeses} meses` : 'Hecha', momento: 'faseCompletada' }
-			: { mensaje: 'Actualizada' };
+		const estado = f.texto('estado') as EstadoTareaLocal;
+		if (!ESTADOS_TAREA_LOCAL.includes(estado)) throw new ErrorFormulario('Estado no válido');
+		const faltan = f.texto('faltan');
+		return cambiarEstadoTarea(locals, f.id('id'), estado, faltan === 'hechos' || faltan === 'aparte' ? faltan : null);
+	}),
+
+	/** Muchas de golpe: una lista pegada, una tarea por línea. */
+	lista: accion(async ({ request, locals }) => {
+		const existentes = await locals.db.select({ titulo: s.tareasLocal.titulo }).from(s.tareasLocal).where(inArray(s.tareasLocal.estado, ['pendiente', 'en_curso']));
+		const { tareas, repetidas } = leerListaTareas(leer(await request.formData()).obligatorio('texto', 'la lista'), existentes);
+		if (!tareas.length) throw new ErrorFormulario(repetidas.length ? 'Ya estaban todas apuntadas' : 'No hay ninguna tarea en la lista');
+		// D1 admite pocos parámetros por consulta: de diez en diez
+		for (let i = 0; i < tareas.length; i += 10) await locals.db.insert(s.tareasLocal).values(tareas.slice(i, i + 10));
+		return { mensaje: `${tareas.length} ${tareas.length === 1 ? 'tarea apuntada' : 'tareas apuntadas'}${repetidas.length ? `; ${repetidas.length} ya ${repetidas.length === 1 ? 'estaba' : 'estaban'}` : ''}` };
 	}),
 
 	gasto: accion(async ({ request, locals }) => {

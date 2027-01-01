@@ -37,3 +37,4 @@ export * from './compra';
 export * from './jarvis';
 export * from './buscar';
 export * from './sencillo';
+export * from './puesta';

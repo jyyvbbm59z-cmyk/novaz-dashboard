@@ -26,7 +26,7 @@ const RUTAS: [RegExp, Permiso][] = [
 	[/^\/archivos\/(vehiculo|entrada|vencimiento|pendiente|restauracion)\//, 'vehiculos'],
 	[/^\/(inventario|compras|faenas)(\/|$)/, 'inventario'],
 	[/^\/api\/leer-balda(\/|$)/, 'inventario'],
-	[/^\/archivos\/articulo\//, 'inventario'],
+	[/^\/archivos\/(articulo|balda)\//, 'inventario'],
 	[/^\/local(\/|$)/, 'local'],
 	[/^\/archivos\/local\//, 'local'],
 	[/^\/ajustes(\/|$)/, 'ajustes']

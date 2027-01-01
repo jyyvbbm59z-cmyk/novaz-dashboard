@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import Cabecera from '$comp/Cabecera.svelte';
+	import CerrarTarea from '$comp/CerrarTarea.svelte';
 	import ColaFotos from '$comp/ColaFotos.svelte';
 	import Galeria from '$comp/Galeria.svelte';
 	import Hoja from '$comp/Hoja.svelte';
@@ -13,9 +14,9 @@
 	import { avisar } from '$lib/avisos.svelte';
 	import { accion, enviar } from '$lib/enviar';
 	import { subirArchivo } from '$lib/imagenes';
-	import { euros, fechaLarga, lineaConPrecio, textoDias, diasEntre } from '@novaz/core';
-	import type { TareaLocal } from '@novaz/core/schema';
-	import { CalendarSync, Check, Pencil, Play, Plus, ReceiptText, Trash2, Undo2 } from '@lucide/svelte';
+	import { euros, fechaLarga, leerListaTareas, lineaConPrecio, textoDias, diasEntre } from '@novaz/core';
+	import type { TareaLocal, TipoTareaLocal } from '@novaz/core/schema';
+	import { ArrowRight, CalendarSync, Check, ListPlus, Pencil, Play, Plus, ReceiptText, Trash2, Undo2 } from '@lucide/svelte';
 
 	let { data } = $props();
 	const PRIORIDAD: Record<string, { t: string; c: string }> = {
@@ -37,7 +38,19 @@
 	// Categoría de los gastos según la tarea: mantenimiento (gasto del año) o reforma (inversión)
 	const catMantenimiento = $derived(data.catalogo.categorias.find((c) => /mantenimiento del local/i.test(c.nombre))?.id ?? null);
 	const catReforma = $derived(data.catalogo.categorias.find((c) => /reforma/i.test(c.nombre))?.id ?? null);
-	let tipoTarea = $state<'mantenimiento' | 'reforma'>('mantenimiento');
+	let tipoTarea = $state<TipoTareaLocal>('mantenimiento');
+	const TIPOS: Record<TipoTareaLocal, { t: string; ayuda: string; ejemplo: string }> = {
+		mantenimiento: { t: 'Mantenimiento', ayuda: 'Mantener o reparar lo que hay (pintar, una humedad, un enchufe…): sus gastos son del año.', ejemplo: 'Reparar la humedad de la pared del fondo' },
+		reforma: { t: 'Reforma', ayuda: 'Mejora el local y dura años (aislamiento, instalación, suelo…): sus gastos son inversión y se reparten en varios años.', ejemplo: 'Aislar la puerta del garaje' },
+		tramite: { t: 'Papeles', ayuda: 'Certificados, licencias y trámites del local. Sus gastos son del año.', ejemplo: 'Pedir el certificado de los extintores' }
+	};
+	let cerrador = $state<CerrarTarea>();
+	const sinMarcar = (t: TareaLocal) => (t.estado === 'hecha' ? t.pasos.filter((p) => !p.hecho).length : 0);
+
+	// Muchas de golpe: una lista pegada
+	let hLista = $state(false);
+	let lista = $state('');
+	const leidas = $derived(leerListaTareas(lista, data.abiertas));
 
 	const totalGastos = (id: number) => (data.gastosDe[id] ?? []).reduce((t, g) => t + g.importeCent, 0);
 	const alGuardar = async (d: Record<string, unknown>) => {
@@ -54,8 +67,19 @@
 <svelte:head><title>Local · {data.ajustes.nombreTaller}</title></svelte:head>
 
 <Cabecera antetitulo="Taller" titulo="El local">
+	<button class="btn" onclick={() => (hLista = true)}><ListPlus size={18} /> Pegar lista</button>
 	<button class="btn btn-acento" onclick={() => ((edit = null), (tipoTarea = 'mantenimiento'), (hTarea = true))}><Plus size={18} /> Tarea</button>
 </Cabecera>
+
+{#if data.puesta.siguiente}
+	<a href="/local/puesta-a-cero" class="tarjeta mb-4 flex items-center gap-3 p-4 transition hover:border-texto-3/40">
+		<span class="min-w-0 flex-1">
+			<span class="block font-semibold">Puesta a cero</span>
+			<span class="block text-xs text-texto-3">{data.puesta.empezada ? `${data.puesta.hechas} de ${data.puesta.total} zonas · sigue por ${data.puesta.siguiente.nombre}` : 'Tirar, marcar lo que falta y fotografiar las baldas, zona a zona'}</span>
+		</span>
+		<ArrowRight size={18} class="shrink-0 text-acento" />
+	</a>
+{/if}
 
 {#if data.abiertas.length || data.gastoAnio}
 	{@const urgentes = data.abiertas.filter((t) => t.prioridad === 'alta' || (t.fechaLimite && t.fechaLimite < data.hoy)).length}
@@ -84,11 +108,12 @@
 				<div class="flex items-start gap-3">
 					<div class="min-w-0 flex-1">
 						<div class="flex flex-wrap items-center gap-1.5">
+							{#if t.marca}<span class="cifra inline-flex h-6 min-w-6 items-center justify-center rounded-sm bg-[#2f7fc9] px-1 text-sm text-white" title="Cinta azul número {t.marca}">{t.marca}</span>{/if}
 							<h2 class="font-sans text-base font-semibold tracking-normal normal-case">{t.titulo}</h2>
 							{#if t.estado === 'en_curso'}<span class="chip h-5 text-[0.65rem] nivel-pronto">En curso</span>{/if}
 						</div>
 						<p class="mt-0.5 text-xs text-texto-3">
-							{#if t.tipo === 'reforma'}<span class="font-semibold text-pronto">Reforma</span>{' · '}{/if}<span style="color: {PRIORIDAD[t.prioridad].c}">{PRIORIDAD[t.prioridad].t}</span>
+							{#if t.tipo !== 'mantenimiento'}<span class="font-semibold text-pronto">{TIPOS[t.tipo].t}</span>{' · '}{/if}<span style="color: {PRIORIDAD[t.prioridad].c}">{PRIORIDAD[t.prioridad].t}</span>
 							{#if t.zona} · {t.zona}{/if}
 							{#if t.fechaLimite} · <span class={vencida ? 'nivel-vencido' : ''}>{vencida ? 'venció' : 'antes del'} {fechaLarga(t.fechaLimite)} ({textoDias(diasEntre(data.hoy, t.fechaLimite))})</span>{/if}
 							{#if t.cadaMeses} · <CalendarSync size={11} class="inline" /> {t.cadaMeses === 1 ? "cada mes" : `cada ${t.cadaMeses} meses`}{/if}
@@ -127,7 +152,7 @@
 				{/if}
 
 				<div class="mt-3 flex flex-wrap gap-2">
-					<button class="btn btn-acento h-9" onclick={(e) => accion('?/estado', { id: t.id, estado: 'hecha' }, e.currentTarget)}><Check size={16} /> Hecha</button>
+					<button class="btn btn-acento h-9" onclick={(e) => cerrador?.cerrar(t, e.currentTarget)}><Check size={16} /> Hecha</button>
 					{#if t.estado === 'pendiente'}<button class="btn h-9" onclick={() => accion('?/estado', { id: t.id, estado: 'en_curso' })}><Play size={14} /> Empezar</button>{/if}
 					<button class="btn h-9" onclick={() => ((tareaGasto = t), (hGasto = true))}><ReceiptText size={15} /> Gasto</button>
 					<SubirArchivos entidad="local" entidadId={t.id} camara texto="Foto" clase="btn h-9" />
@@ -143,7 +168,7 @@
 		<ul class="tarjeta lista-filas mt-2">
 			{#each data.cerradas as t (t.id)}
 				<li class="flex items-center gap-3 px-4 py-2.5 text-sm">
-					<span class="min-w-0 flex-1"><span class="block truncate {t.estado === 'descartada' ? 'text-texto-3 line-through' : ''}">{t.titulo}</span><span class="text-xs text-texto-3">{t.zona ? `${t.zona} · ` : ''}{fechaLarga(t.fechaHecha)}{totalGastos(t.id) ? ` · ${euros(totalGastos(t.id))}` : ''}</span></span>
+					<span class="min-w-0 flex-1"><span class="block truncate {t.estado === 'descartada' ? 'text-texto-3 line-through' : ''}">{t.titulo}</span><span class="text-xs text-texto-3">{t.zona ? `${t.zona} · ` : ''}{fechaLarga(t.fechaHecha)}{totalGastos(t.id) ? ` · ${euros(totalGastos(t.id))}` : ''}</span>{#if sinMarcar(t)}<span class="block text-xs nivel-urgente">{sinMarcar(t) === 1 ? 'Un paso quedó' : `${sinMarcar(t)} pasos quedaron`} sin marcar: {t.pasos.filter((p) => !p.hecho).map((p) => p.texto).join(', ')}</span>{/if}</span>
 					<button class="btn btn-fantasma btn-icono h-8 w-8" onclick={() => accion('?/estado', { id: t.id, estado: 'pendiente' })} aria-label="Reabrir" title="Reabrir"><Undo2 size={14} /></button>
 					<button class="btn btn-fantasma btn-icono btn-peligro h-8 w-8" onclick={() => confirm(`¿Borrar «${t.titulo}»?`) && accion('?/borrar', { id: t.id })} aria-label="Borrar"><Trash2 size={14} /></button>
 				</li>
@@ -156,15 +181,15 @@
 	<form method="POST" action="?/guardar" use:enhance={enviar({ alTerminar: alGuardar })} class="flex flex-col gap-4">
 		{#if edit}<input type="hidden" name="id" value={edit.id} />{/if}
 		<input type="hidden" name="tipo" value={tipoTarea} />
-		<div class="grid grid-cols-2 gap-1 rounded-lg border border-borde bg-superficie-2 p-1">
-			{#each [['mantenimiento', 'Mantenimiento'], ['reforma', 'Reforma']] as [v, t] (v)}
-				<button type="button" class="rounded-md py-1.5 text-sm font-semibold {tipoTarea === v ? 'bg-superficie-3 text-texto shadow-sm' : 'text-texto-3'}" onclick={() => (tipoTarea = v as typeof tipoTarea)}>{t}</button>
+		<div class="grid grid-cols-3 gap-1 rounded-lg border border-borde bg-superficie-2 p-1">
+			{#each Object.entries(TIPOS) as [v, { t }] (v)}
+				<button type="button" class="rounded-md py-1.5 text-sm font-semibold {tipoTarea === v ? 'bg-superficie-3 text-texto shadow-sm' : 'text-texto-3'}" onclick={() => (tipoTarea = v as TipoTareaLocal)}>{t}</button>
 			{/each}
 		</div>
 		<p class="-mt-2 text-xs text-texto-3">
-			{tipoTarea === 'reforma' ? 'Mejora el local y dura años (aislamiento, instalación, suelo…): sus gastos son inversión y se reparten en varios años.' : 'Mantener o reparar lo que hay (pintar, una humedad, un enchufe…): sus gastos son del año.'}
+			{TIPOS[tipoTarea].ayuda}
 		</p>
-		<label class="campo"><span>¿Qué hay que hacer? *</span><input name="titulo" class="input h-12" required value={edit?.titulo ?? ''} placeholder={tipoTarea === 'reforma' ? 'Aislar la puerta del garaje' : 'Reparar la humedad de la pared del fondo'} /></label>
+		<label class="campo"><span>¿Qué hay que hacer? *</span><input name="titulo" class="input h-12" required value={edit?.titulo ?? ''} placeholder={TIPOS[tipoTarea].ejemplo} /></label>
 		<div class="grid grid-cols-2 gap-3">
 			<label class="campo">
 				<span>Zona</span>
@@ -199,6 +224,17 @@
 	{#if edit}
 		<button class="btn btn-fantasma mt-3 w-full text-texto-3" onclick={async () => { await accion('?/estado', { id: edit!.id, estado: 'descartada' }); hTarea = false; }}>Descartar (no se hará)</button>
 	{/if}
+</Hoja>
+
+<CerrarTarea bind:this={cerrador} />
+
+<Hoja bind:abierta={hLista} titulo="Pegar una lista">
+	<form method="POST" action="?/lista" use:enhance={enviar({ alTerminar: () => ((lista = ''), (hLista = false)) })} class="flex flex-col gap-3">
+		<p class="text-sm text-texto-2">Una tarea por línea. Todo va como reforma, menos lo que pongas debajo de «Papeles:» o «Mantenimiento:».</p>
+		<textarea name="texto" bind:value={lista} class="input min-h-48 text-sm" placeholder={'Pintar la puerta\nExtintores: dos ABC y uno de CO₂\n\nPapeles:\nBoletín eléctrico'}></textarea>
+		{#if leidas.repetidas.length}<p class="text-xs text-texto-3">Ya {leidas.repetidas.length === 1 ? 'está' : 'están'} en la lista: {leidas.repetidas.join(', ')}</p>{/if}
+		<button class="btn btn-acento h-12" disabled={!leidas.tareas.length}>{leidas.tareas.length ? `Apuntar ${leidas.tareas.length} ${leidas.tareas.length === 1 ? 'tarea' : 'tareas'}` : 'Apuntar'}</button>
+	</form>
 </Hoja>
 
 <Hoja bind:abierta={hGasto} titulo={tareaGasto ? `Gasto: ${tareaGasto.titulo}` : 'Gasto'}>

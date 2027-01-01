@@ -87,7 +87,7 @@
 		await accion('/inventario/plano?/ubicar', {
 			ids: elegidos.join(','),
 			muebleId: m.id,
-			...(destino.nivel ? { nivel: destino.nivel } : {}),
+			...(destino.nivel != null ? { nivel: destino.nivel } : {}),
 			...(destino.contenedorId ? { contenedorId: destino.contenedorId } : {})
 		});
 		hAnadir = false;
@@ -225,6 +225,7 @@
 			{@const cs = contsDe(n)}
 			<section id="n-{n}" class="tarjeta overflow-hidden {marcado === n && n != null ? 'border-acento' : ''}">
 				<div class="flex items-center gap-3 border-b border-borde px-3 py-2">
+					{#if data.fotosBalda[String(n)]}<a href="/archivos/{data.fotosBalda[String(n)]}" target="_blank" class="h-9 w-9 shrink-0 overflow-hidden rounded-lg" aria-label="Foto de {n != null ? codigo(n) : m.codigo}"><img src="/archivos/{data.fotosBalda[String(n)]}?mini" alt="" class="h-full w-full bg-foto object-cover" /></a>{/if}
 					<span class="font-mono text-sm font-bold">{n != null ? codigo(n) : m.codigo}</span>
 					<span class="min-w-0 flex-1 truncate text-xs text-texto-3">{n != null ? nombreNivel(n) : m.niveles ? 'Sin balda concreta' : 'En el mueble'}{n === 1 && def.ayudaNivel ? ` · ${def.ayudaNivel.toLowerCase()}` : ''}</span>
 					<button class="text-xs font-semibold text-texto-3 hover:text-texto" onclick={() => abrirContenedor(n)}><Box size={12} class="inline" /> Contenedor</button>
@@ -261,7 +262,7 @@
 		{#if m.niveles > 0}
 			{#each niveles as n (n)}{@render balda(n)}{/each}
 		{/if}
-		{#if enNivel(null).length || contsDe(null).length || m.niveles === 0}{@render balda(null)}{/if}
+		{#if enNivel(null).length || contsDe(null).length || m.niveles === 0 || data.fotosBalda['null']}{@render balda(null)}{/if}
 	</div>
 
 	<aside class="hidden flex-col gap-3 lg:flex">

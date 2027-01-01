@@ -33,6 +33,8 @@
 		destinos,
 		indice = $bindable(0),
 		articulos,
+		foto = null,
+		alGuardar,
 		alTerminar
 	}: {
 		modo: 'foto' | 'lista';
@@ -40,6 +42,9 @@
 		destinos: Destino[];
 		indice: number;
 		articulos: Existente[];
+		/** Una foto ya guardada de este sitio: la lista sale de ella sin volver a hacerla. */
+		foto?: string | null;
+		alGuardar?: () => void | Promise<void>;
 		alTerminar?: () => void;
 	} = $props();
 	const destino = $derived(destinos[indice] ?? destinos[0]);
@@ -64,7 +69,24 @@
 	async function leerFoto(e: Event) {
 		const f = (e.currentTarget as HTMLInputElement).files?.[0];
 		(e.currentTarget as HTMLInputElement).value = '';
-		if (!f) return;
+		if (f) await leerArchivo(f);
+	}
+
+	async function leerGuardada() {
+		leyendo = true;
+		try {
+			const r = await fetch(foto!);
+			if (!r.ok) throw new Error('No he podido abrir la foto');
+			const b = await r.blob();
+			await leerArchivo(new File([b], 'balda', { type: b.type }));
+		} catch (err) {
+			avisar((err as Error).message, 'error', 5000);
+		} finally {
+			leyendo = false;
+		}
+	}
+
+	async function leerArchivo(f: File) {
 		leyendo = true;
 		const desde = performance.now();
 		try {
@@ -97,7 +119,7 @@
 		guardando = true;
 		const r = await accion('/inventario/plano?/alta', {
 			muebleId,
-			...(destino.nivel ? { nivel: destino.nivel } : {}),
+			...(destino.nivel != null ? { nivel: destino.nivel } : {}),
 			...(destino.contenedorId ? { contenedorId: destino.contenedorId } : {}),
 			objetos: JSON.stringify(elegidas.map(({ nombre, marca, cantidad, tipo, categoria, moverId }) => ({ nombre, marca, cantidad, tipo, categoria, moverId })))
 		});
@@ -105,6 +127,7 @@
 		if (!r) return;
 		filas = [];
 		fotos = 0;
+		await alGuardar?.();
 		if (pasar && siguiente) indice += 1;
 		else alTerminar?.();
 	}
@@ -129,6 +152,8 @@
 		<div class="rounded-lg border border-dashed border-borde p-3">
 			{#if leyendo}
 				<p class="flex h-20 items-center justify-center gap-2 text-sm text-texto-2"><LoaderCircle size={18} class="animate-spin" /> Mirando la foto…</p>
+			{:else if foto && !fotos}
+				<button type="button" class="btn btn-acento h-14 w-full text-base" onclick={leerGuardada}><ListPlus size={20} /> Sacar la lista de la foto</button>
 			{:else}
 				<p class="mb-2 text-xs text-texto-3">
 					{fotos ? 'Si no salía todo, haz otra foto: se añade a la lista.' : `Foto de ${destino.etiqueta} (${destino.codigo}), de frente y con luz${destino.contenedorId ? ': vacía el contenido sobre la mesa o hazla desde arriba' : ''}. La IA hace la lista; tú la repasas.`}

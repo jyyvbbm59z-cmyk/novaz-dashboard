@@ -718,12 +718,15 @@ export const uso = sqliteTable(
 export const ESTADOS_TAREA_LOCAL = ['pendiente', 'en_curso', 'hecha', 'descartada'] as const;
 export type EstadoTareaLocal = (typeof ESTADOS_TAREA_LOCAL)[number];
 
+export const TIPOS_TAREA_LOCAL = ['mantenimiento', 'reforma', 'tramite'] as const;
+export type TipoTareaLocal = (typeof TIPOS_TAREA_LOCAL)[number];
+
 /** Tareas del propio local: pintar, humedades, extintores… */
 export const tareasLocal = sqliteTable('tareas_local', {
 	id: id(),
 	titulo: text('titulo').notNull(),
-	/** Mantenimiento (gasto del año) o reforma (inversión: se reparte en varios años). */
-	tipo: text('tipo', { enum: ['mantenimiento', 'reforma'] }).notNull().default('mantenimiento'),
+	/** Mantenimiento (gasto del año), reforma (inversión: se reparte en varios años) o trámite (papeles del local). */
+	tipo: text('tipo', { enum: TIPOS_TAREA_LOCAL }).notNull().default('mantenimiento'),
 	detalle: text('detalle'),
 	zona: text('zona'),
 	prioridad: text('prioridad', { enum: PRIORIDADES }).notNull().default('media'),
@@ -733,13 +736,45 @@ export const tareasLocal = sqliteTable('tareas_local', {
 	/** Si se repite: al hacerla se crea la siguiente dentro de N meses. */
 	cadaMeses: integer('cada_meses'),
 	pasos: text('pasos', { mode: 'json' }).$type<{ texto: string; hecho: boolean }[]>().notNull().default([]),
+	/** Número de la cinta azul pegada en el local, para saber cuál es cuál. */
+	marca: integer('marca'),
 	creado: creado()
 });
+
+// ─── Puesta a cero ────────────────────────────────────────────────────────────
+
+/** Cómo va la puesta a cero de cada zona: fechas de cada paso (null = sin hacer). */
+export const puestaZonas = sqliteTable('puesta_zonas', {
+	zonaId: integer('zona_id').primaryKey().references(() => zonas.id, { onDelete: 'cascade' }),
+	tirado: text('tirado'),
+	reforma: text('reforma'),
+	terminada: text('terminada')
+});
+
+export const ESTADOS_PUESTA_BALDA = ['vacia', 'saltada'] as const;
+export type EstadoPuestaBalda = (typeof ESTADOS_PUESTA_BALDA)[number];
+
+/** Una balda vista en la puesta a cero. Sus fotos cuelgan de ella (adjuntos «balda»). */
+export const puestaBaldas = sqliteTable(
+	'puesta_baldas',
+	{
+		id: id(),
+		muebleId: integer('mueble_id').notNull().references(() => muebles.id, { onDelete: 'cascade' }),
+		/** null = el mueble entero (un panel, un hueco en el suelo). */
+		nivel: integer('nivel'),
+		/** Por qué no lleva foto (null = la lleva o aún falta). */
+		estado: text('estado', { enum: ESTADOS_PUESTA_BALDA }),
+		/** Cuándo se pasó al inventario lo que sale en la foto. */
+		repasada: text('repasada'),
+		creado: creado()
+	},
+	(t) => [index('puesta_baldas_mueble_idx').on(t.muebleId)]
+);
 
 // ─── Archivos ─────────────────────────────────────────────────────────────────
 
 
-export const ENTIDADES_ADJUNTO = ['vehiculo', 'entrada', 'vencimiento', 'movimiento', 'restauracion', 'ajuste', 'pendiente', 'articulo', 'local'] as const;
+export const ENTIDADES_ADJUNTO = ['vehiculo', 'entrada', 'vencimiento', 'movimiento', 'restauracion', 'ajuste', 'pendiente', 'articulo', 'local', 'balda'] as const;
 export type EntidadAdjunto = (typeof ENTIDADES_ADJUNTO)[number];
 
 export const adjuntos = sqliteTable(

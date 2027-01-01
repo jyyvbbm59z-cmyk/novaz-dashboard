@@ -31,6 +31,18 @@
 	</p>
 </header>
 
+{#if data.puesta}
+	{@const p = data.puesta}
+	<a href="/local/puesta-a-cero/{p.codigo}" class="tarjeta mb-4 flex items-center gap-4 border-acento/40 p-4 transition hover:border-acento">
+		<span class="min-w-0 flex-1">
+			<span class="block font-semibold">Puesta a cero: {p.empezada ? 'sigue con' : p.hechas ? 'hoy toca' : 'empieza por'} {p.zona}</span>
+			<span class="mt-2 flex gap-1" aria-hidden="true">{#each Array.from({ length: p.total }, (_, i) => i) as i (i)}<span class="h-1.5 flex-1 rounded-full {i < p.hechas ? 'bg-acento' : 'bg-superficie-3'}"></span>{/each}</span>
+			<span class="mt-1.5 block text-xs text-texto-3">{p.hechas} de {p.total} zonas</span>
+		</span>
+		<ArrowRight size={20} class="shrink-0 text-acento" />
+	</a>
+{/if}
+
 <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
 	<!-- Lo que hay que hacer -->
 	<section class="tarjeta overflow-hidden">

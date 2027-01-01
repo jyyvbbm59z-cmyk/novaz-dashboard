@@ -16,8 +16,8 @@ export const actions = {
 		await moverMueble(locals, f.id('id'), x, y);
 		return {};
 	}),
-	borrarMueble: accion(async ({ request, locals }) => {
-		await borrarMueble(locals, leer(await request.formData()).id('id'));
+	borrarMueble: accion(async ({ request, locals, platform }) => {
+		await borrarMueble(locals, leer(await request.formData()).id('id'), platform!.env.ARCHIVOS);
 		return { mensaje: 'Mueble quitado. Lo que tenía se queda en su zona, sin ubicar' };
 	}),
 	zona: accion(async ({ request, locals }) => {

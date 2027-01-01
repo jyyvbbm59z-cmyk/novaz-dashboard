@@ -97,6 +97,7 @@
 		{ permiso: 'inventario', href: '/inventario/plano', texto: 'Plano del local', icono: MapIcon },
 		{ permiso: 'inventario', href: '/inventario/control', texto: 'Control del inventario', icono: ShieldCheck },
 		{ permiso: 'inventario', href: '/inventario/recuento', texto: 'Hacer recuento', icono: ShieldCheck },
+		{ permiso: 'local', href: '/local/puesta-a-cero', texto: 'Puesta a cero del local', icono: Warehouse },
 		{ permiso: 'dinero', href: '/facturas', texto: 'Facturas', icono: BookOpenText },
 		{ permiso: 'ajustes', href: '/ajustes', texto: 'Ajustes', icono: Settings }
 	];

@@ -3,6 +3,7 @@ import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or } from 'dri
 import { avanceRestauraciones } from '$lib/server/datos';
 import { cargarAlertas, diasEntre, estadoControl, sinVolver, estadoTaller, sesionesRecomendadas, textoDias, type Nivel, type Permiso } from '@novaz/core';
 import { libros } from '$lib/server/contabilidad';
+import { cargarPuesta } from '$lib/server/local';
 import { soloVisibles } from '$lib/server/usuarios';
 
 /** Una cosa que hacer, venga de donde venga (papeles, revisiones, averías, el local, la compra). */
@@ -59,7 +60,25 @@ export const load = async ({ locals }) => {
 			orden: a.dias ?? 999
 		});
 	}
-	for (const tarea of ver('local') ? t.local : []) {
+	// La reforma y los papeles sin fecha ni prisa van juntos en una línea: sueltos tapan lo de hoy
+	const grupos = ([['reforma', 'De la reforma', 'cosas'], ['tramite', 'Papeles del local', 'trámites']] as const).map(([tipo, titulo, varios]) => ({
+		tipo,
+		titulo,
+		varios,
+		tareas: t.local.filter((x) => x.tipo === tipo && !x.fechaLimite && x.prioridad !== 'alta')
+	})).filter((g) => ver('local') && g.tareas.length > 2);
+	for (const g of grupos)
+		asuntos.push({
+			clave: `local:${g.tipo}`,
+			nivel: 'normal',
+			titulo: `${g.titulo}: ${g.tareas.length} ${g.varios}`,
+			contexto: g.tareas.map((x) => x.titulo).join(', '),
+			cuando: 'sin fecha',
+			href: '/local',
+			orden: 999
+		});
+	const agrupadas = new Set<number>(grupos.flatMap((g) => g.tareas.map((x) => x.id)));
+	for (const tarea of ver('local') ? t.local.filter((x) => !agrupadas.has(x.id)) : []) {
 		const dias = tarea.fechaLimite ? diasEntre(hoy, tarea.fechaLimite) : null;
 		const nivel: Asunto['nivel'] = dias != null && dias < 0 ? 'vencido' : tarea.prioridad === 'alta' ? 'urgente' : dias != null && dias <= 14 ? 'pronto' : 'normal';
 		asuntos.push({
@@ -68,8 +87,9 @@ export const load = async ({ locals }) => {
 			titulo: tarea.titulo,
 			contexto: tarea.zona ? `El local · ${tarea.zona}` : 'El local',
 			cuando: dias != null ? (dias < 0 ? `venció ${textoDias(dias)}` : textoDias(dias)) : tarea.prioridad === 'alta' ? 'urgente' : 'sin fecha',
-			href: '/local',
-			tareaLocalId: tarea.id,
+			href: `/local#tarea-${tarea.id}`,
+			// Con pasos sin marcar no se tacha desde aquí: se abre la tarea
+			tareaLocalId: tarea.pasos.every((p) => p.hecho) ? tarea.id : undefined,
 			orden: dias ?? 999
 		});
 	}
@@ -141,12 +161,17 @@ export const load = async ({ locals }) => {
 		gastoAnio: gastosAnio.reduce((tot, g) => tot + g.importe, 0)
 	};
 
+	// La puesta a cero del local, mientras quede alguna zona (sin muebles en el plano aún no hay nada que poner en orden)
+	const puesta = ver('local') ? await cargarPuesta(locals) : null;
+	const siguiente = puesta?.plano.muebles.length ? puesta.resumen.siguiente : null;
+
 	const obrasVisibles = soloVisibles(locals.yo, restas, (x) => x.r.vehiculoId);
 	const avances = await avanceRestauraciones(db, obrasVisibles.map((x) => x.r.id));
 	return {
 		asuntos,
 		proximoTramite,
 		dinero,
+		puesta: siguiente && puesta ? { hechas: puesta.resumen.hechas, total: puesta.resumen.total, codigo: siguiente.zona.codigo, zona: siguiente.zona.nombre, empezada: siguiente.empezada } : null,
 		obras: obrasVisibles.map((x) => {
 			const a = avances.get(x.r.id);
 			return { id: x.r.id, nombre: x.r.nombre, estado: x.r.estado, vehiculo: x.vehiculo, avance: a && a.total ? a.hechas / a.total : 0 };
