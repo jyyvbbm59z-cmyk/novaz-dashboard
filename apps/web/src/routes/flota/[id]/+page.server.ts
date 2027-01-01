@@ -22,7 +22,7 @@ import {
 	resumenLibreta, enTandas } from '@novaz/core';
 import * as s from '@novaz/core/schema';
 import { error, redirect } from '@sveltejs/kit';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import {
 	borrarEntrada,
 	borrarMovimiento,
@@ -250,6 +250,8 @@ export const load = async ({ params, locals }) => {
 		}),
 		fasesAbiertas: fasesAbiertas.filter((f) => abiertas.some((r) => r.id === f.restauracionId)),
 		porReparar,
+		// Alguien lo dejó con algo sin apretar: se avisa aunque no pueda ver la faena
+		noArrancar: (await db.select({ id: s.faenas.id, falta: s.faenas.falta }).from(s.faenas).where(and(eq(s.faenas.vehiculoId, id), eq(s.faenas.noArrancar, true), isNull(s.faenas.cerrada))).get()) ?? null,
 		plantillaSugerida: propios ? null : (plantillasDelTipo.find((p) => p.id === plantillaSugerida(v)?.id)?.id ?? null),
 		plantillas: propios ? [] : plantillasDelTipo.map((p) => ({ id: p.id, nombre: p.nombre, descripcion: p.descripcion, fuente: p.fuente, niveles: p.niveles.map((n) => ({ codigo: n.codigo, nombre: n.nombre, cadaDias: n.cadaDias, cadaMeses: n.cadaMeses, cadaKm: n.cadaKm, tareas: n.tareas, notas: n.notas ?? null })) })),
 		adjuntosPend: await adjuntosDe(db, 'pendiente', porReparar.map((p) => p.id)),

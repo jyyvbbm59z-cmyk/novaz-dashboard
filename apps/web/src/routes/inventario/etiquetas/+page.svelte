@@ -34,10 +34,10 @@
 
 <div class="mb-4 flex flex-wrap items-center gap-3">
 	<p class="min-w-0 flex-1 text-sm text-texto-2">
-		{data.etiquetas.length ? `Una etiqueta grande por mueble${conNiveles ? ' y una pequeña por balda, cajón y contenedor' : ''}. El QR abre la ficha con lo que hay dentro.` : 'Aún no hay muebles en el plano.'}
+		{data.etiquetas[0]?.id === 0 ? 'Pégala junto al cartel de la salida: el QR abre «Cerrar el taller».' : data.etiquetas.length ? `Una etiqueta grande por mueble${conNiveles ? ' y una pequeña por balda, cajón y contenedor' : ''}. El QR abre la ficha con lo que hay dentro.` : 'Aún no hay muebles en el plano.'}
 		{#if data.solo}<a href="/inventario/etiquetas" class="text-acento">Ver todas</a>{/if}
 	</p>
-	<label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={conNiveles} class="h-4 w-4 accent-[var(--acento)]" /> Baldas, cajones y contenedores</label>
+	{#if data.etiquetas[0]?.id !== 0}<label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={conNiveles} class="h-4 w-4 accent-[var(--acento)]" /> Baldas, cajones y contenedores</label>{/if}
 	{#if url}
 		<a href={url} target="_blank" download="etiquetas{data.solo ? `-${data.etiquetas[0]?.codigo ?? ''}` : ''}.pdf" class="btn btn-acento h-10"><Printer size={16} /> Imprimir (PDF)</a>
 	{:else}
@@ -53,7 +53,7 @@
 			<div class="etiqueta-grande" style="--zona: {e.color}">
 				<div class="banda"></div>
 				<div class="texto">
-					<p class="codigo">{e.codigo}</p>
+					<p class="codigo" style={e.codigo.length > 5 ? `font-size: ${66 / e.codigo.length}mm` : undefined}>{e.codigo}</p>
 					<p class="nombre">{e.nombre}</p>
 					<p class="zona">{e.zona}</p>
 				</div>

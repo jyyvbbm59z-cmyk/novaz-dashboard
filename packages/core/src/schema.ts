@@ -646,6 +646,9 @@ export const faenas = sqliteTable('faenas', {
 	/** El día que se va a hacer. */
 	fecha: text('fecha'),
 	lineas: text('lineas', { mode: 'json' }).$type<LineaFaena[]>().notNull().default([]),
+	/** Si se queda a medias: por dónde seguir y si hay algo sin apretar (entonces, el vehículo no se arranca). */
+	falta: text('falta'),
+	noArrancar: bool('no_arrancar').notNull().default(false),
 	/** Fecha en que se cerró (null = abierta). */
 	cerrada: text('cerrada'),
 	creado: creado()
@@ -750,6 +753,15 @@ export const tareasLocal = sqliteTable('tareas_local', {
 	pasos: text('pasos', { mode: 'json' }).$type<{ texto: string; hecho: boolean }[]>().notNull().default([]),
 	/** Número de la cinta azul pegada en el local, para saber cuál es cuál. */
 	marca: integer('marca'),
+	creado: creado()
+});
+
+/** Cada día que se cierra el taller: si salió la basura y cuántas herramientas se quedaron fuera de su sitio. */
+export const cierres = sqliteTable('cierres', {
+	id: id(),
+	fecha: text('fecha').notNull().unique(),
+	basura: bool('basura').notNull().default(false),
+	fuera: integer('fuera').notNull().default(0),
 	creado: creado()
 });
 

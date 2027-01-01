@@ -10,13 +10,16 @@ function qr(texto: string) {
 }
 
 /** Etiquetas para imprimir: una grande por mueble y una pequeña por balda/cajón, con QR a su ficha. */
-export const load = async ({ parent, url }) => {
+export const load = async ({ parent, url, locals }) => {
 	const { plano } = await parent();
 	const solo = Number(url.searchParams.get('mueble')) || null;
-	const muebles = plano.muebles.filter((m) => !solo || m.id === solo);
+	// La de la puerta: abre «Cerrar el taller»
+	const cierre = url.searchParams.has('cierre') && locals.permisos.includes('local');
+	const muebles = cierre ? [] : plano.muebles.filter((m) => !solo || m.id === solo);
+	const puerta = { id: 0, codigo: 'CERRAR', nombre: 'Antes de irte', zona: 'Qué falta por recoger', color: locals.ajustes.acento, qr: qr(`${url.origin}/local/cierre`), niveles: [], contenedores: [] };
 	return {
-		solo,
-		etiquetas: muebles
+		solo: Boolean(solo) || cierre,
+		etiquetas: cierre ? [puerta] : muebles
 			.map((m) => {
 				const zona = plano.zonas.find((z) => z.id === m.zonaId) ?? null;
 				const href = `${url.origin}/inventario/mueble/${m.id}`;

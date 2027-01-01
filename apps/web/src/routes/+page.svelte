@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { accion } from '$lib/enviar';
 	import { euros } from '@novaz/core';
-	import { ArrowRight, CalendarDays, Check, CircleCheck, Landmark } from '@lucide/svelte';
+	import { ArrowRight, CalendarDays, Check, CircleCheck, DoorClosed, Landmark } from '@lucide/svelte';
 
 	let { data } = $props();
 
@@ -22,7 +22,10 @@
 	<p class="etiqueta first-letter:uppercase">{fecha}</p>
 	<div class="flex items-end justify-between gap-3">
 		<h1 class="titulo-pagina">Hoy</h1>
-		{#if data.permisos.includes('vehiculos')}<a href="/agenda" class="btn h-9 text-sm"><CalendarDays size={16} /> Agenda</a>{/if}
+		<div class="flex gap-2">
+			{#if data.permisos.includes('vehiculos')}<a href="/agenda" class="btn h-10 text-sm"><CalendarDays size={16} /> Agenda</a>{/if}
+			{#if data.permisos.includes('local')}<a href="/local/cierre" class="btn h-10 text-sm"><DoorClosed size={16} /> Cerrar taller</a>{/if}
+		</div>
 	</div>
 	<p class="mt-1 text-sm text-texto-2">
 		{#if atencion}<strong class="text-texto">{atencion} {atencion === 1 ? 'asunto requiere' : 'asuntos requieren'} atención</strong>{' · '}{/if}{data.asuntos.length

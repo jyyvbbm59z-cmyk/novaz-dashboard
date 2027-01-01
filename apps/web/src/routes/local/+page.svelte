@@ -16,7 +16,7 @@
 	import { subirArchivo } from '$lib/imagenes';
 	import { euros, fechaLarga, leerListaTareas, lineaConPrecio, textoDias, diasEntre } from '@novaz/core';
 	import type { TareaLocal, TipoTareaLocal } from '@novaz/core/schema';
-	import { ArrowRight, CalendarSync, Check, ListPlus, Pencil, Play, Plus, ReceiptText, Trash2, Undo2 } from '@lucide/svelte';
+	import { ArrowRight, CalendarSync, Check, DoorClosed, ListPlus, Pencil, Play, Plus, ReceiptText, Trash2, Undo2 } from '@lucide/svelte';
 
 	let { data } = $props();
 	const PRIORIDAD: Record<string, { t: string; c: string }> = {
@@ -67,6 +67,7 @@
 <svelte:head><title>Local · {data.ajustes.nombreTaller}</title></svelte:head>
 
 <Cabecera antetitulo="Taller" titulo="El local">
+	<a href="/local/cierre" class="btn"><DoorClosed size={18} /> Cerrar</a>
 	<button class="btn" onclick={() => (hLista = true)}><ListPlus size={18} /> Pegar lista</button>
 	<button class="btn btn-acento" onclick={() => ((edit = null), (tipoTarea = 'mantenimiento'), (hTarea = true))}><Plus size={18} /> Tarea</button>
 </Cabecera>

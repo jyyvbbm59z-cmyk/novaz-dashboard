@@ -61,6 +61,15 @@ export const actions = {
 		return { mensaje: 'Guardado' };
 	}),
 
+	cierre: accion(async ({ request, locals }) => {
+		const f = leer(await request.formData());
+		await guardar(locals.db, {
+			basuraDias: Math.max(1, f.entero('basuraDias') ?? 7),
+			cierreLista: (f.texto('cierreLista') ?? '').split('\n').map((x) => x.trim()).filter((x, i, xs) => x && xs.indexOf(x) === i).slice(0, 12)
+		});
+		return { mensaje: 'Guardado' };
+	}),
+
 	probarTelegram: accion(async ({ locals, platform, url }) => {
 		const token = platform?.env.TELEGRAM_TOKEN;
 		const chat = locals.yo?.telegramChatId ?? locals.ajustes.telegramChatId;

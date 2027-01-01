@@ -122,6 +122,17 @@
 		{/if}
 	</form>
 
+	<!-- Cierre del taller -->
+	<form method="POST" action="?/cierre" use:enhance={enviar({ reset: false })} class="tarjeta flex flex-col gap-4 p-5 lg:col-span-2">
+		<div>
+			<h2 class="text-2xl">Cerrar el taller</h2>
+			<p class="text-sm text-texto-3">Lo que sale en <a href="/local/cierre" class="text-acento">Cerrar</a> al irte. Las herramientas fuera y los trabajos a medias salen solos.</p>
+		</div>
+		<label class="campo"><span>La última mirada, una cosa por línea</span><textarea name="cierreLista" class="input" rows="6" value={a.cierreLista.join('\n')}></textarea></label>
+		<label class="campo sm:max-w-xs"><span>La basura sale cada (días)</span><input name="basuraDias" class="input" inputmode="numeric" value={a.basuraDias} /></label>
+		<button class="btn btn-acento w-fit">Guardar</button>
+	</form>
+
 	<!-- Contabilidad -->
 	<form method="POST" action="?/contabilidad" use:enhance={enviar({ reset: false })} class="tarjeta flex flex-col gap-4 p-5 lg:col-span-2">
 		<div>

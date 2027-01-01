@@ -51,6 +51,7 @@
 						</span>
 						<ArrowRight size={16} class="mt-1 shrink-0 text-texto-3" />
 					</span>
+					{#if f.noArrancar || f.falta}<span class="text-sm">{#if f.noArrancar}<span class="block font-semibold nivel-vencido">No arrancar: hay algo sin apretar</span>{/if}{#if f.falta}<span class="block text-texto-2">{f.falta}</span>{/if}</span>{/if}
 					<span>
 						<span class="block h-1.5 overflow-hidden rounded-full bg-superficie-3"><span class="block h-full rounded-full bg-acento" style="width: {r.total ? (r.sacadas / r.total) * 100 : 0}%"></span></span>
 						<span class="mt-1.5 block text-xs text-texto-3">

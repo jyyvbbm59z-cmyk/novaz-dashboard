@@ -128,11 +128,12 @@ export const load = async ({ locals }) => {
 			orden: 1000
 		});
 	if (ver('inventario')) {
-		const [articulos, controles, faenas, enPaso] = await Promise.all([
+		const [articulos, controles, faenas, enPaso, vehiculos] = await Promise.all([
 			db.select().from(s.articulos).where(and(ne(s.articulos.estado, 'baja'), or(isNotNull(s.articulos.controlMeses), isNotNull(s.articulos.caducidad)))),
 			db.select().from(s.controles),
 			db.select().from(s.faenas).where(isNull(s.faenas.cerrada)),
-			db.select().from(s.articulos).where(and(ne(s.articulos.estado, 'baja'), isNotNull(s.articulos.paso)))
+			db.select().from(s.articulos).where(and(ne(s.articulos.estado, 'baja'), isNotNull(s.articulos.paso))),
+			db.select({ id: s.vehiculos.id, alias: s.vehiculos.alias }).from(s.vehiculos)
 		]);
 		// Lo que nunca se ha comprobado no molesta aquí: se ve en Control
 		const comprobar = articulos.filter((a) => ['vencido', 'no_apta'].includes(estadoControl(a, controles, hoy)?.nivel ?? ''));
@@ -151,13 +152,13 @@ export const load = async ({ locals }) => {
 			const fuera = sinVolver(f.lineas).length;
 			const dias = f.fecha ? diasEntre(hoy, f.fecha) : null;
 			// Con día puesto y lejos, ya está en la agenda: aquí solo cuando se acerca
-			if (!fuera && dias != null && dias > 14) continue;
+			if (!fuera && !f.noArrancar && !f.falta && dias != null && dias > 14) continue;
 			const faltan = faltanEnFaena(f.lineas);
 			asuntos.push({
 				clave: `faena:${f.id}`,
-				nivel: dias != null && dias < 0 ? 'vencido' : fuera || (dias != null && dias <= 7) ? 'pronto' : 'normal',
-				titulo: f.titulo,
-				contexto: fuera ? `Faena abierta · ${fuera} ${fuera === 1 ? 'herramienta fuera' : 'herramientas fuera'} de su sitio` : faltan ? `Trabajo planeado · ${faltan === 1 ? 'falta 1 cosa' : `faltan ${faltan} cosas`}` : 'Trabajo planeado · todo listo',
+				nivel: dias != null && dias < 0 ? 'vencido' : f.noArrancar ? 'urgente' : fuera || (dias != null && dias <= 7) ? 'pronto' : 'normal',
+				titulo: [f.titulo, vehiculos.find((v) => v.id === f.vehiculoId)?.alias].filter(Boolean).join(' · '),
+				contexto: f.noArrancar ? `No arrancar: hay algo sin apretar${f.falta ? ` · ${f.falta}` : ''}` : f.falta ? `A medias · ${f.falta}` : fuera ? `Faena abierta · ${fuera} ${fuera === 1 ? 'herramienta fuera' : 'herramientas fuera'} de su sitio` : faltan ? `Trabajo planeado · ${faltan === 1 ? 'falta 1 cosa' : `faltan ${faltan} cosas`}` : 'Trabajo planeado · todo listo',
 				cuando: dias != null ? textoDias(dias) : '',
 				href: `/faenas/${f.id}`,
 				orden: dias ?? 999

@@ -6,7 +6,7 @@ import { accion, leer } from '$lib/server/form';
 import { cargarInventario } from '$lib/server/inventario';
 import { cargarPlano } from '$lib/server/ubicaciones';
 import { esAjeno, veVehiculo } from '$lib/server/usuarios';
-import { anadirLinea, cerrarFaena, comprarLinea, marcarLinea, marcarTodas, ponerDia, quitarLinea, resolverLinea } from '$lib/server/faenas';
+import { anadirLinea, cerrarFaena, comprarLinea, dejarAMedias, marcarLinea, marcarTodas, ponerDia, quitarLinea, resolverLinea } from '$lib/server/faenas';
 
 export const load = async ({ locals, params }) => {
 	const { db } = locals;
@@ -65,6 +65,11 @@ export const actions = {
 		const fecha = leer(await request.formData()).fecha('fecha');
 		await ponerDia(locals, idDe(params), fecha);
 		return { mensaje: fecha ? 'Apuntado en la agenda' : 'Sin día' };
+	}),
+	seguir: accion(async ({ request, locals, params }) => {
+		const f = leer(await request.formData());
+		await dejarAMedias(locals, idDe(params), f.texto('falta'), f.bool('noArrancar'));
+		return {};
 	}),
 	comprar: accion(async ({ request, locals, params }) => ({ mensaje: await comprarLinea(locals, idDe(params), leer(await request.formData()).id('i')) })),
 	cerrar: accion(async ({ request, locals, params }) => {

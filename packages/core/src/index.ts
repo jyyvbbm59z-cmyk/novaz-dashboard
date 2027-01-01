@@ -39,3 +39,4 @@ export * from './buscar';
 export * from './sencillo';
 export * from './puesta';
 export * from './paso';
+export * from './cierre';

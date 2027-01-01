@@ -2,6 +2,7 @@
 	// Una faena en marcha: sacar (en el orden del recorrido), seguir los pasos y devolver. No se cierra con algo fuera.
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
+	import AMedias from '$comp/AMedias.svelte';
 	import Cabecera from '$comp/Cabecera.svelte';
 	import Hoja from '$comp/Hoja.svelte';
 	import LocalizarHoja from '$comp/LocalizarHoja.svelte';
@@ -240,6 +241,12 @@
 				<ul class="flex flex-col gap-1.5 text-sm text-texto-2">{#each p.tareas as t (t)}<li class="flex gap-2"><span class="text-texto-3">·</span>{t}</li>{/each}</ul>
 			</section>
 		{/each}
+		{#if abierta && (sacadas || f.falta || f.noArrancar)}
+			<section class="tarjeta p-4">
+				<h2 class="mb-3 text-sm font-semibold">Si se queda a medias</h2>
+				<AMedias faenaId={f.id} falta={f.falta} noArrancar={f.noArrancar} />
+			</section>
+		{/if}
 		{#if abierta}
 			<button class="btn btn-acento hidden h-12 lg:inline-flex" onclick={() => (hCerrar = true)}>Terminar{pendientes ? ` · ${pendientes} por devolver` : ''}</button>
 		{/if}

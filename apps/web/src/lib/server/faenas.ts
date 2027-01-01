@@ -148,6 +148,12 @@ export async function ponerDia(locals: Locals, id: number, fecha: string | null)
 	if (fecha) await piezasAlDia(locals, f.pendienteIds, fecha);
 }
 
+/** Se queda a medias: por dónde seguir y si no se puede arrancar. */
+export async function dejarAMedias(locals: Locals, id: number, falta: string | null, noArrancar: boolean) {
+	await faenaAbierta(locals, id);
+	await locals.db.update(s.faenas).set({ falta: falta?.slice(0, 200) ?? null, noArrancar }).where(eq(s.faenas.id, id));
+}
+
 /** La faena abierta que se va a tocar (o un error claro). */
 export async function faenaAbierta(locals: Locals, id: number) {
 	const f = await locals.db.select().from(s.faenas).where(eq(s.faenas.id, id)).get();
@@ -232,6 +238,7 @@ export async function cerrarFaena(locals: Locals, id: number, fd: FormData) {
 	const { db, hoy } = locals;
 	const f = leer(fd);
 	const faena = await faenaAbierta(locals, id);
+	if (faena.noArrancar) throw new ErrorFormulario('Hay algo sin apretar: quita el aviso de «no arrancar» cuando esté apretado');
 	const perdidas = new Set(f.lista('perdidas').map(Number).filter(Number.isInteger));
 	const pendientes = sinVolver(faena.lineas).filter((l) => !perdidas.has(l.articuloId!));
 	if (pendientes.length) throw new ErrorFormulario(`Falta por devolver: ${pendientes.map((l) => l.texto).join(', ')}`);

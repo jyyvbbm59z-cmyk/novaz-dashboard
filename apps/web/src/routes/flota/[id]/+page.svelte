@@ -22,7 +22,7 @@
 	import FacturaForm from '$comp/FacturaForm.svelte';
 	import type { Entrada, Movimiento, Pendiente, Vencimiento } from '@novaz/core/schema';
 	import { Check, CircleAlert, Download, FileText, Fuel, Gauge, Scale, ListChecks, NotebookPen, Pencil, Plus, ReceiptText, RefreshCw, Trash2, Wrench, X, BookOpen, ArrowRight, Eye, Lock } from '@lucide/svelte';
-	import { CalendarDays, PackageOpen, Paperclip } from '@lucide/svelte';
+	import { CalendarDays, PackageOpen, Paperclip, TriangleAlert } from '@lucide/svelte';
 
 	let { data } = $props();
 	const v = $derived(data.vehiculo);
@@ -181,6 +181,13 @@
 {/snippet}
 
 <a href="/flota" class="text-sm text-texto-3 hover:text-texto">← Flota</a>
+
+{#if data.noArrancar}
+	<svelte:element this={data.permisos.includes('inventario') ? 'a' : 'div'} href={data.permisos.includes('inventario') ? `/faenas/${data.noArrancar.id}` : undefined} class="mt-3 flex items-center gap-3 rounded-xl border border-vencido bg-vencido/10 p-4">
+		<TriangleAlert size={24} class="shrink-0 nivel-vencido" />
+		<span><span class="block font-semibold">No arrancar: hay algo sin apretar</span>{#if data.noArrancar.falta}<span class="block text-sm text-texto-2">{data.noArrancar.falta}</span>{/if}</span>
+	</svelte:element>
+{/if}
 
 <!-- Cabecera -->
 {#snippet etiquetas()}

@@ -37,6 +37,10 @@ export interface Ajustes {
 	/** Cada mañana, un parte con todo lo pendiente (si no, solo avisos al cruzar un umbral). */
 	parteDiario: boolean;
 	resumenSemanal: boolean;
+	/** Lo último que se mira al cerrar el taller, en orden. */
+	cierreLista: string[];
+	/** Cada cuántos días debería salir la basura. */
+	basuraDias: number;
 	momentosActivos: boolean;
 	momentos: Record<EventoMomento, Momento>;
 	/** De dónde sale el dinero por defecto al registrar un gasto. */
@@ -72,6 +76,8 @@ export const AJUSTES_POR_DEFECTO: Ajustes = {
 	telegramChatId: null,
 	parteDiario: true,
 	resumenSemanal: true,
+	cierreLista: ['Nada enchufado', 'Nevera: lo de hoy se va contigo', 'Agua cortada', 'Luces apagadas', 'Alarma puesta'],
+	basuraDias: 7,
 	momentosActivos: false,
 	pagoPorDefecto: 'banco',
 	tipoImpuestoSociedades: 25,

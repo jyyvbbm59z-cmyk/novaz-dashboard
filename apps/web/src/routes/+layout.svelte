@@ -9,7 +9,7 @@
 	import Logo from '$comp/Logo.svelte';
 	import { jarvis } from '$lib/jarvis.svelte';
 	import { configurarMomentos } from '$lib/momentos';
-	import { Boxes, BookOpenText, ClipboardList, CalendarDays, CarFront, House, Map as MapIcon, Mic, PackageOpen, Plus, Ruler, Search, Settings, ShieldCheck, ShoppingCart, Users, Warehouse, Wrench, ScanText } from '@lucide/svelte';
+	import { Boxes, BookOpenText, ClipboardList, DoorClosed, CalendarDays, CarFront, House, Map as MapIcon, Mic, PackageOpen, Plus, Ruler, Search, Settings, ShieldCheck, ShoppingCart, Users, Warehouse, Wrench, ScanText } from '@lucide/svelte';
 
 	let { data, children } = $props();
 	let buscando = $state(false);
@@ -98,6 +98,7 @@
 		{ permiso: 'inventario', href: '/inventario/plano', texto: 'Plano del local', icono: MapIcon },
 		{ permiso: 'inventario', href: '/inventario/control', texto: 'Control del inventario', icono: ShieldCheck },
 		{ permiso: 'inventario', href: '/inventario/recuento', texto: 'Hacer recuento', icono: ShieldCheck },
+		{ permiso: 'local', href: '/local/cierre', texto: 'Cerrar el taller', icono: DoorClosed },
 		{ permiso: 'local', href: '/local/puesta-a-cero', texto: 'Puesta a cero del local', icono: Warehouse },
 		{ permiso: 'dinero', href: '/facturas', texto: 'Facturas', icono: BookOpenText },
 		{ permiso: 'ajustes', href: '/ajustes', texto: 'Ajustes', icono: Settings }
